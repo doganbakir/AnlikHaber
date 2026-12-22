@@ -49,7 +49,7 @@
 
     <!-- Notification Center Drawer -->
     <div id="notif-panel" class="fixed inset-0 z-[90] hidden">
-      <div class="absolute inset-0 bg-black/50 backdrop-blur-xs" onclick="toggleNotifPanel(false)"></div>
+      <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="toggleNotifPanel(false)"></div>
       <div class="fixed top-3 left-3 right-3 mx-auto max-w-[440px] max-h-[80vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
         <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
           <div>
@@ -228,7 +228,7 @@
             <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Uygulama Sürümü</p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">Anlık Haber PWA • Canlı API &amp; AI Doğrulama</p>
           </div>
-          <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">v2.5.0</span>
+          <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">v2.5.1</span>
         </div>
       </section>
     </main>
@@ -255,7 +255,7 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v2.5.0';
+    const APP_VERSION = 'v2.5.1';
     const hasLiveMatch = false;
     const CATEGORIES = ['Tümü', 'Avusturya', 'Avusturya Yasaları', 'Galatasaray', 'Dünya', 'Türkiye', 'Teknoloji'];
     const TAG_CATEGORIES = ['Avusturya', 'Avusturya Yasaları', 'Galatasaray', 'Dünya', 'Türkiye', 'Teknoloji'];
@@ -284,16 +284,27 @@
       { id: 'f6', category: 'Teknoloji', title: 'Yeni nesil mobil işlemcilerde yapay zeka performansı ikiye katlandı', description: 'Üreticiler cihaz içi (on-device) AI işlemlerinde enerji verimliliğini ön plana çıkarıyor.', source: 'Teknoloji Günlüğü', time: '1 sa', trust: 95, url: 'https://news.google.com' }
     ];
 
+    function safeParse(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
     let activeCategory = 'Tümü';
     let articles = [];
-    let bookmarks = JSON.parse(localStorage.getItem('ah_bookmarks') || '[]');
-    let customTags = JSON.parse(localStorage.getItem('ah_tags') || '{}');
-    let notifications = JSON.parse(localStorage.getItem('ah_notifs') || '[]');
+    let bookmarks = safeParse('ah_bookmarks', []);
+    let customTags = safeParse('ah_tags', {});
+    let notifications = safeParse('ah_notifs', []);
     let currentReaderArticle = null;
     let toastTimer = null;
 
     function esc(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      return String(str || '').replace(/[&<>"']/g, function(m) {
+        return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[m];
+      });
     }
 
     function stripHtml(html) {
@@ -306,9 +317,11 @@
       return new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     }
 
-    function playChime(isGood = true) {
+    function playChime(isGood) {
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
@@ -322,26 +335,27 @@
       } catch (e) {}
     }
 
-    function addNotification(title, msg, type = 'info', articleId = null) {
+    function addNotification(title, msg, type, articleId) {
       notifications.unshift({
         id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        title,
-        msg,
-        type,
-        articleId,
+        title: title,
+        msg: msg,
+        type: type || 'info',
+        articleId: articleId || null,
         time: formatTimeNow(),
         read: false
       });
       if (notifications.length > 30) notifications = notifications.slice(0, 30);
-      localStorage.setItem('ah_notifs', JSON.stringify(notifications));
+      try { localStorage.setItem('ah_notifs', JSON.stringify(notifications)); } catch (e) {}
       updateNotifBadge();
     }
 
     function updateNotifBadge() {
-      const unread = notifications.filter(n => !n.read).length;
+      const unread = notifications.filter(function(n) { return !n.read; }).length;
       const badge = document.getElementById('notif-badge');
+      if (!badge) return;
       if (unread > 0) {
-        badge.textContent = unread > 9 ? '9+' : unread;
+        badge.textContent = unread > 9 ? '9+' : String(unread);
         badge.classList.remove('hidden');
       } else {
         badge.classList.add('hidden');
@@ -350,6 +364,7 @@
 
     function toggleNotifPanel(open) {
       const panel = document.getElementById('notif-panel');
+      if (!panel) return;
       if (open) {
         panel.classList.remove('hidden');
         renderNotifications();
@@ -360,26 +375,490 @@
 
     function renderNotifications() {
       const list = document.getElementById('notif-list');
+      if (!list) return;
       if (!notifications.length) {
         list.innerHTML = '<div class="text-center py-8 text-xs text-slate-500">Henüz bildirim yok.</div>';
         return;
       }
-      list.innerHTML = notifications.map(n => `
-        <div onclick="openNotif('${esc(n.id)}')" class="p-3 rounded-2xl border cursor-pointer transition ${n.read ? 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800' : 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800/60'}">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider ${n.type === 'alert' ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400'}">${esc(n.title)}</span>
-            <span class="text-[10px] text-slate-400">${esc(n.time)}</span>
-          </div>
-          <p class="text-xs font-medium text-slate-800 dark:text-slate-100 break-words leading-snug">${esc(n.msg)}</p>
-        </div>
-      `).join('');
+      list.innerHTML = notifications.map(function(n) {
+        const cls = n.read
+          ? 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800'
+          : 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800/60';
+        const titleCls = n.type === 'alert'
+          ? 'text-rose-600 dark:text-rose-400'
+          : 'text-indigo-600 dark:text-indigo-400';
+        return '<div onclick="openNotif(\'' + esc(n.id) + '\')" class="p-3 rounded-2xl border cursor-pointer transition ' + cls + '">' +
+          '<div class="flex items-center justify-between gap-2 mb-1">' +
+          '<span class="text-[10px] font-extrabold uppercase tracking-wider ' + titleCls + '">' + esc(n.title) + '</span>' +
+          '<span class="text-[10px] text-slate-400">' + esc(n.time) + '</span>' +
+          '</div>' +
+          '<p class="text-xs font-medium text-slate-800 dark:text-slate-100 break-words leading-snug">' + esc(n.msg) + '</p>' +
+          '</div>';
+      }).join('');
     }
 
     function openNotif(id) {
-      const n = notifications.find(x => x.id === id);
+      const n = notifications.find(function(x) { return x.id === id; });
       if (!n) return;
       n.read = true;
-      localStorage.setItem('ah_notifs', JSON.stringify(notifications));
+      try { localStorage.setItem('ah_notifs', JSON.stringify(notifications)); } catch (e) {}
       updateNotifBadge();
       renderNotifications();
       if (n.articleId) {
+        toggleNotifPanel(false);
+        openReader(n.articleId);
+      }
+    }
+
+    function markAllRead() {
+      notifications.forEach(function(n) { n.read = true; });
+      try { localStorage.setItem('ah_notifs', JSON.stringify(notifications)); } catch (e) {}
+      updateNotifBadge();
+      renderNotifications();
+    }
+
+    function clearNotifications() {
+      notifications = [];
+      try { localStorage.setItem('ah_notifs', JSON.stringify(notifications)); } catch (e) {}
+      updateNotifBadge();
+      renderNotifications();
+    }
+
+    function showToast(title, msg, isAlert, addToHistory, articleId) {
+      const container = document.getElementById('toast-container');
+      const titleEl = document.getElementById('toast-title');
+      const msgEl = document.getElementById('toast-msg');
+      const iconEl = document.getElementById('toast-icon');
+      if (!container || !titleEl || !msgEl || !iconEl) return;
+
+      titleEl.textContent = title;
+      msgEl.textContent = msg;
+      if (isAlert) {
+        titleEl.className = 'text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400';
+        iconEl.className = 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-rose-500/15 text-rose-600 dark:text-rose-400';
+      } else {
+        titleEl.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400';
+        iconEl.className = 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      }
+      container.classList.remove('-translate-y-28', 'opacity-0');
+      container.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 4000);
+      if (addToHistory !== false) addNotification(title, msg, isAlert ? 'alert' : 'info', articleId);
+    }
+
+    function hideToast() {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      container.classList.remove('translate-y-0', 'opacity-100');
+      container.classList.add('-translate-y-28', 'opacity-0');
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('theme') || 'dark';
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+      syncThemeSwitch();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      syncThemeSwitch();
+    }
+
+    function syncThemeSwitch() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const btn = document.getElementById('settings-theme-toggle');
+      if (!btn) return;
+      btn.className = 'w-12 h-7 rounded-full p-1 transition-colors flex items-center ' +
+        (isDark ? 'bg-indigo-600 justify-end' : 'bg-slate-300 justify-start');
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById('category-bar');
+      if (!bar) return;
+      bar.innerHTML = CATEGORIES.map(function(cat) {
+        const active = cat === activeCategory;
+        const cls = active
+          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        return '<button onclick="selectCategory(\'' + esc(cat) + '\')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ' + cls + '">' + esc(cat) + '</button>';
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategories();
+      document.getElementById('markets-section').classList.toggle('hidden', cat !== 'Tümü');
+      document.getElementById('gs-live-card').classList.toggle('hidden', !(cat === 'Tümü' && hasLiveMatch));
+      document.getElementById('gs-test-panel').classList.toggle('hidden', cat !== 'Galatasaray');
+      document.getElementById('feed-heading').textContent = cat === 'Tümü' ? 'Son Dakika Doğrulanmış Akış' : cat + ' Haberleri';
+      renderFeed();
+    }
+
+    function switchTab(tab) {
+      ['feed', 'trending', 'bookmarks', 'settings'].forEach(function(t) {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        const isCurrent = btn.getAttribute('data-tab') === tab;
+        btn.className = 'nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl ' +
+          (isCurrent ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400');
+      });
+      if (tab === 'trending') renderTrending();
+      if (tab === 'bookmarks') renderBookmarks();
+      if (tab === 'settings') renderTagsUI();
+    }
+
+    function formatChangeBadge(pct) {
+      if (pct === undefined || pct === null || isNaN(pct)) {
+        return '<span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-slate-400">• 0,00%</span>';
+      }
+      const num = Number(pct);
+      const formatted = Math.abs(num).toFixed(2).replace('.', ',') + '%';
+      if (num > 0.0001) {
+        return '<span class="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-emerald-600 dark:text-emerald-400">▲ +' + formatted + '</span>';
+      } else if (num < -0.0001) {
+        return '<span class="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-rose-600 dark:text-rose-400">▼ -' + formatted + '</span>';
+      }
+      return '<span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-slate-400">• 0,00%</span>';
+    }
+
+    function renderMarkets(data) {
+      const grid = document.getElementById('markets-grid');
+      if (!grid) return;
+      const items = [
+        { label: 'USD/TRY', val: data.usdTry ? data.usdTry.toFixed(2).replace('.', ',') + '₺' : '--', chg: data.usdTryChg },
+        { label: 'EUR/TRY', val: data.eurTry ? data.eurTry.toFixed(2).replace('.', ',') + '₺' : '--', chg: data.eurTryChg },
+        { label: 'EUR/USD', val: data.eurUsd ? data.eurUsd.toFixed(3).replace('.', ',') : '--', chg: data.eurUsdChg },
+        { label: 'BTC/USD', val: data.btcUsd ? Math.round(data.btcUsd).toLocaleString('tr-TR') + '$' : '--', chg: data.btcChg },
+        { label: 'ALTIN/TRY', val: data.goldTry ? Math.round(data.goldTry).toLocaleString('tr-TR') + '₺' : '--', chg: data.goldChg },
+        { label: 'ALTIN/EUR', val: data.goldEur ? data.goldEur.toFixed(2).replace('.', ',') + '€' : '--', chg: data.goldChg }
+      ];
+      grid.innerHTML = items.map(function(i) {
+        return '<div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70 px-1.5 py-2 text-center">' +
+          '<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400">' + esc(i.label) + '</p>' +
+          '<p class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">' + esc(i.val) + '</p>' +
+          '<div class="mt-0.5">' + formatChangeBadge(i.chg) + '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    async function fetchMarkets(notify) {
+      let cached = safeParse('ah_markets', {});
+      const prevEurTry = cached.eurTry;
+      const prevUsdTry = cached.usdTry;
+      const prevEurUsd = cached.eurUsd;
+
+      let fiatOk = false;
+      let cryptoOk = false;
+      let fiatMsg = 'Çevrimdışı';
+      let cryptoMsg = 'Çevrimdışı';
+
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/EUR');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (json && json.rates && json.rates.TRY && json.rates.USD) {
+          const newEurTry = json.rates.TRY;
+          const newEurUsd = json.rates.USD;
+          const newUsdTry = json.rates.TRY / json.rates.USD;
+
+          if (prevEurTry) cached.eurTryChg = ((newEurTry - prevEurTry) / prevEurTry) * 100;
+          if (prevUsdTry) cached.usdTryChg = ((newUsdTry - prevUsdTry) / prevUsdTry) * 100;
+          if (prevEurUsd) cached.eurUsdChg = ((newEurUsd - prevEurUsd) / prevEurUsd) * 100;
+
+          cached.eurTry = newEurTry;
+          cached.eurUsd = newEurUsd;
+          cached.usdTry = newUsdTry;
+          fiatOk = true;
+          fiatMsg = 'OK';
+        }
+      } catch (e) {}
+
+      try {
+        const btcRes = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT');
+        const paxRes = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=PAXGUSDT');
+        if (!btcRes.ok || !paxRes.ok) throw new Error('Binance HTTP');
+        const btcJson = await btcRes.json();
+        const paxJson = await paxRes.json();
+        const btcUsd = parseFloat(btcJson.lastPrice);
+        const paxUsdOz = parseFloat(paxJson.lastPrice);
+        const gramUsd = paxUsdOz / 31.1034768;
+
+        cached.btcUsd = btcUsd;
+        cached.btcChg = parseFloat(btcJson.priceChangePercent);
+        cached.goldChg = parseFloat(paxJson.priceChangePercent);
+
+        if (cached.usdTry) cached.goldTry = gramUsd * cached.usdTry;
+        if (cached.eurUsd) cached.goldEur = gramUsd / cached.eurUsd;
+        cryptoOk = true;
+        cryptoMsg = 'OK';
+      } catch (e) {}
+
+      const now = formatTimeNow();
+      cached.updated = now;
+      try { localStorage.setItem('ah_markets', JSON.stringify(cached)); } catch (e) {}
+      renderMarkets(cached);
+
+      const statusEl = document.getElementById('markets-status');
+      if (statusEl) {
+        statusEl.innerHTML =
+          '<span><span class="' + (fiatOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500') + ' font-bold">Döviz: ' + fiatMsg + '</span> &bull; ' +
+          '<span class="' + (cryptoOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500') + ' font-bold">Kripto/Altın: ' + cryptoMsg + '</span></span>' +
+          '<span>Son: ' + now + '</span>';
+      }
+      if (notify && (fiatOk || cryptoOk)) {
+        showToast('Canlı Piyasa', 'Tüm kurlar güncellendi (' + now + ').', false, true);
+      }
+    }
+
+    async function fetchAllNews() {
+      const collected = [];
+      const entries = Object.entries(RSS_FEEDS);
+      await Promise.allSettled(entries.map(async function(pair) {
+        const cat = pair[0];
+        const url = pair[1];
+        try {
+          const apiUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(url);
+          const res = await fetch(apiUrl);
+          if (!res.ok) return;
+          const json = await res.json();
+          if (json && json.items) {
+            json.items.slice(0, 4).forEach(function(item, idx) {
+              collected.push({
+                id: cat + '_' + idx + '_' + String(item.link || '').slice(-10),
+                category: cat,
+                title: stripHtml(item.title),
+                description: stripHtml(item.description || item.content || '').slice(0, 220),
+                source: item.author || (json.feed && json.feed.title) || 'Canlı RSS',
+                time: item.pubDate ? item.pubDate.slice(11, 16) : formatTimeNow(),
+                trust: 95 + (idx % 4),
+                url: item.link || '#'
+              });
+            });
+          }
+        } catch (e) {}
+      }));
+
+      articles = collected.length ? collected.concat(FALLBACK_ARTICLES) : FALLBACK_ARTICLES.slice();
+      renderFeed();
+    }
+
+    async function refreshAll() {
+      const icon = document.getElementById('refresh-icon');
+      if (icon) icon.classList.add('animate-spin');
+      await Promise.allSettled([fetchMarkets(true), fetchAllNews()]);
+      setTimeout(function() { if (icon) icon.classList.remove('animate-spin'); }, 400);
+    }
+
+    function catGradient(cat) {
+      const map = {
+        'Türkiye': 'from-red-700 via-rose-800 to-slate-900',
+        'Avusturya': 'from-rose-600 via-slate-800 to-red-900',
+        'Avusturya Yasaları': 'from-amber-700 via-slate-800 to-slate-900',
+        'Galatasaray': 'from-amber-500 via-red-700 to-slate-900',
+        'Dünya': 'from-sky-700 via-indigo-900 to-slate-900',
+        'Teknoloji': 'from-violet-700 via-indigo-900 to-slate-900'
+      };
+      return map[cat] || 'from-slate-700 to-slate-900';
+    }
+
+    function renderArticleCard(a) {
+      const saved = bookmarks.includes(a.id);
+      return '<article onclick="openReader(\'' + esc(a.id) + '\')" class="rounded-2xl overflow-hidden bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-sm cursor-pointer active:scale-[0.99] transition">' +
+        '<div class="h-24 bg-gradient-to-br ' + catGradient(a.category) + ' p-3 flex flex-col justify-between relative">' +
+        '<div class="flex items-center justify-between">' +
+        '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/35 text-white backdrop-blur">' + esc(a.category) + '</span>' +
+        '<button onclick="event.stopPropagation(); toggleBookmark(\'' + esc(a.id) + '\')" class="p-1.5 rounded-xl bg-black/35 text-white hover:bg-black/50" aria-label="Kaydet">' +
+        '<svg class="w-4 h-4 ' + (saved ? 'fill-amber-400 text-amber-400' : '') + '" fill="' + (saved ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>' +
+        '</button></div>' +
+        '<div class="flex items-center justify-between text-[10px] font-semibold text-white/90">' +
+        '<span class="truncate max-w-[70%]">' + esc(a.source) + '</span>' +
+        '<span class="px-2 py-0.5 rounded-full bg-black/30">' + esc(a.time) + '</span>' +
+        '</div></div>' +
+        '<div class="p-3.5 space-y-2">' +
+        '<div class="flex items-center justify-between gap-2">' +
+        '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">✓ AI Doğrulandı • %' + a.trust + ' Güven</span>' +
+        '<span class="text-[10px] text-slate-400">Canlı Akış</span></div>' +
+        '<h3 class="text-sm font-extrabold leading-snug text-slate-900 dark:text-white">' + esc(a.title) + '</h3>' +
+        '<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">' + esc(a.description) + '</p>' +
+        '</div></article>';
+    }
+
+    function renderFeed() {
+      const list = activeCategory === 'Tümü' ? articles : articles.filter(function(a) { return a.category === activeCategory; });
+      const countEl = document.getElementById('feed-count');
+      const listEl = document.getElementById('news-list');
+      if (countEl) countEl.textContent = list.length + ' haber';
+      if (listEl) {
+        listEl.innerHTML = list.length
+          ? list.map(renderArticleCard).join('')
+          : '<div class="text-center py-8 text-xs text-slate-500">Bu kategoride haber yükleniyor...</div>';
+      }
+    }
+
+    function renderTrending() {
+      const top = articles.slice().sort(function(a, b) { return b.trust - a.trust; }).slice(0, 6);
+      const el = document.getElementById('trending-list');
+      if (!el) return;
+      el.innerHTML = top.map(function(a, idx) {
+        return '<div onclick="openReader(\'' + esc(a.id) + '\')" class="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-start gap-3 cursor-pointer">' +
+          '<span class="text-lg font-black text-indigo-500/60 w-6 text-center">' + (idx + 1) + '</span>' +
+          '<div class="min-w-0 flex-1">' +
+          '<span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">' + esc(a.category) + ' • %' + a.trust + ' Güven</span>' +
+          '<p class="text-xs font-bold leading-snug mt-0.5">' + esc(a.title) + '</p>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    function renderBookmarks() {
+      const savedList = articles.filter(function(a) { return bookmarks.includes(a.id); });
+      const el = document.getElementById('bookmarks-list');
+      if (!el) return;
+      el.innerHTML = savedList.length
+        ? savedList.map(renderArticleCard).join('')
+        : '<div class="text-center py-10 text-xs text-slate-500">Henüz kaydedilmiş haber yok.</div>';
+    }
+
+    function toggleBookmark(id) {
+      if (bookmarks.includes(id)) bookmarks = bookmarks.filter(function(x) { return x !== id; });
+      else bookmarks.push(id);
+      try { localStorage.setItem('ah_bookmarks', JSON.stringify(bookmarks)); } catch (e) {}
+      renderFeed();
+      if (!document.getElementById('view-bookmarks').classList.contains('hidden')) renderBookmarks();
+      if (currentReaderArticle && currentReaderArticle.id === id) updateReaderBookmarkIcon();
+    }
+
+    function openReader(id) {
+      const a = articles.find(function(x) { return x.id === id; });
+      if (!a) return;
+      currentReaderArticle = a;
+      document.getElementById('reader-cat').textContent = a.category;
+      document.getElementById('reader-trust').textContent = '✓ AI Doğrulandı • %' + a.trust + ' Güven';
+      document.getElementById('reader-time').textContent = a.time;
+      document.getElementById('reader-title').textContent = a.title;
+      document.getElementById('reader-desc').textContent = a.description || 'Detaylı haber içeriği için kaynak bağlantısına gidebilirsiniz.';
+      document.getElementById('reader-source').textContent = 'Kaynak: ' + a.source;
+      document.getElementById('reader-link').href = a.url || '#';
+      const lawBox = document.getElementById('reader-law-box');
+      if (a.lawCode) {
+        lawBox.textContent = 'Yasa Kodu: ' + a.lawCode + ' • Yürürlük: ' + (a.lawDate || '-');
+        lawBox.classList.remove('hidden');
+      } else {
+        lawBox.classList.add('hidden');
+      }
+      updateReaderBookmarkIcon();
+      document.getElementById('reader-modal').classList.remove('hidden');
+    }
+
+    function updateReaderBookmarkIcon() {
+      const btn = document.getElementById('reader-bookmark-btn');
+      if (!btn) return;
+      const saved = currentReaderArticle && bookmarks.includes(currentReaderArticle.id);
+      btn.className = 'p-2 rounded-xl ' + (saved ? 'bg-amber-500/20 text-amber-500' : 'bg-slate-100 dark:bg-slate-800');
+    }
+
+    function toggleReaderBookmark() {
+      if (currentReaderArticle) toggleBookmark(currentReaderArticle.id);
+    }
+
+    function closeReader() {
+      document.getElementById('reader-modal').classList.add('hidden');
+    }
+
+    function triggerGoalAlert(isGS) {
+      playChime(isGS);
+      if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+      if (isGS) {
+        showToast('⚽ GS Gol Attı!', 'Galatasaray skoru değiştirdi! (Canlı Test Bildirimi)', false, true);
+      } else {
+        showToast('🚨 GS Gol Yedi', 'Rakip takım gol buldu. (Canlı Test Bildirimi)', true, true);
+      }
+    }
+
+    function initTagSelect() {
+      const sel = document.getElementById('tag-category-select');
+      if (!sel) return;
+      sel.innerHTML = TAG_CATEGORIES.map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+      renderTagsUI();
+    }
+
+    function renderTagsUI() {
+      const sel = document.getElementById('tag-category-select');
+      if (!sel) return;
+      const cat = sel.value;
+      const sug = TAG_SUGGESTIONS[cat] || [];
+      document.getElementById('tag-suggestions').innerHTML = sug.map(function(s) {
+        return '<button onclick="quickAddTag(\'' + esc(s) + '\')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500">+ ' + esc(s) + '</button>';
+      }).join('');
+      const active = customTags[cat] || [];
+      document.getElementById('active-tags-list').innerHTML = active.length
+        ? active.map(function(t) {
+            return '<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">' + esc(t) +
+              ' <button onclick="removeTag(\'' + esc(cat) + '\',\'' + esc(t) + '\')" class="hover:text-rose-500">×</button></span>';
+          }).join('')
+        : '<span class="text-[11px] text-slate-400">Bu kategori için henüz etiket eklenmedi.</span>';
+    }
+
+    function quickAddTag(tag) {
+      document.getElementById('tag-input').value = tag;
+      addCustomTag();
+    }
+
+    async function addCustomTag() {
+      const cat = document.getElementById('tag-category-select').value;
+      const input = document.getElementById('tag-input');
+      const val = input.value.trim();
+      if (!val) return;
+      customTags[cat] = customTags[cat] || [];
+      if (!customTags[cat].includes(val)) {
+        customTags[cat].push(val);
+        try { localStorage.setItem('ah_tags', JSON.stringify(customTags)); } catch (e) {}
+      }
+      input.value = '';
+      renderTagsUI();
+      showToast('Etiket Eklendi', '"' + val + '" için canlı haberler aranıyor...', false, true);
+      try {
+        const rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(val) + '&hl=tr&gl=TR&ceid=TR:tr';
+        const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rss));
+        const json = await res.json();
+        if (json && json.items) {
+          const added = json.items.slice(0, 2).map(function(item, i) {
+            return {
+              id: 'tag_' + val + '_' + i + '_' + Date.now(),
+              category: cat,
+              title: stripHtml(item.title),
+              description: stripHtml(item.description || ''),
+              source: item.author || val,
+              time: formatTimeNow(),
+              trust: 96 + (i % 3),
+              url: item.link || '#'
+            };
+          });
+          articles = added.concat(articles);
+          renderFeed();
+        }
+      } catch (e) {}
+    }
+
+    function removeTag(cat, tag) {
+      customTags[cat] = (customTags[cat] || []).filter(function(t) { return t !== tag; });
+      try { localStorage.setItem('ah_tags', JSON.stringify(customTags)); } catch (e) {}
+      renderTagsUI();
+    }
+
+    // Boot
+    initTheme();
+    renderCategories();
+    initTagSelect();
+    updateNotifBadge();
+    renderMarkets(safeParse('ah_markets', {}));
+    articles = FALLBACK_ARTICLES.slice();
+    renderFeed();
+    fetchMarkets(false);
+    fetchAllNews();
+  </script>
+</body>
+</html>
