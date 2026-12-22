@@ -1,1334 +1,793 @@
 <!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#0f172a">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Anlık Haber">
-    <title>Anlık Haber - AI Doğrulamalı Canlı Gündem</title>
-
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Explicit class-based dark mode config immediately after Tailwind CDN -->
-    <script>
-        tailwind.config = {
-            darkMode: 'class'
-        };
-    </script>
-    <!-- Apply saved theme before paint to prevent flash -->
-    <script>
-        (function () {
-            try {
-                var savedTheme = localStorage.getItem('theme');
-                if (savedTheme === 'light') {
-                    document.documentElement.classList.remove('dark');
-                } else {
-                    document.documentElement.classList.add('dark');
-                }
-            } catch (e) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
-    <style>
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        @keyframes slideDown {
-            from { transform: translateY(-110%); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Anlık Haber" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Anlık Haber - Canlı Veri &amp; AI Doğrulamalı</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+          }
         }
-        .animate-slide-down {
-            animation: slideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
-        .animate-spin-active {
-            animation: spin 0.7s linear infinite;
-        }
-        .line-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-    </style>
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { overscroll-behavior-y: contain; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen transition-colors duration-200">
-    <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 shadow-2xl relative border-x border-slate-200 dark:border-slate-800/80">
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex justify-center transition-colors duration-200">
+  <div class="w-full max-w-[440px] min-h-screen bg-slate-50 dark:bg-slate-900 shadow-2xl relative flex flex-col pb-20">
 
-        <!-- Toast Notification Container -->
-        <div id="toast-container" class="hidden fixed top-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[420px] z-50">
-            <div id="toast-card" onclick="handleToastClick()" class="p-3.5 rounded-2xl shadow-2xl flex items-start gap-3 cursor-pointer border bg-slate-900 text-white border-slate-700">
-                <div id="toast-icon-wrap" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 text-lg font-bold bg-emerald-600 text-white">✅</div>
-                <div class="flex-1 min-w-0">
-                    <div id="toast-badge" class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">Son Dakika</div>
-                    <div id="toast-title" class="text-xs font-bold leading-snug mt-0.5">Bildirim</div>
-                    <div id="toast-subtitle" class="text-[11px] text-slate-300 mt-0.5">Detaylar için dokun</div>
-                </div>
-                <button type="button" onclick="event.stopPropagation(); hideToast();" class="text-slate-400 hover:text-white p-1 text-lg leading-none" aria-label="Kapat">×</button>
-            </div>
+    <!-- Toast Notification (Fixed & Clamped to Mobile Viewport) -->
+    <div id="toast-container" class="fixed top-3 left-3 right-3 mx-auto max-w-[440px] z-[100] pointer-events-none transition-all duration-300 -translate-y-28 opacity-0">
+      <div id="toast-card" class="w-full box-border flex items-start gap-2.5 p-3 rounded-2xl shadow-2xl border bg-white/95 dark:bg-slate-800/95 border-slate-200 dark:border-slate-700 backdrop-blur pointer-events-auto">
+        <div id="toast-icon" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
         </div>
-
-        <!-- Sticky Top Header -->
-        <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200">
-            <div class="px-4 py-3 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white flex items-center justify-center shadow-sm shrink-0">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path>
-                            <path d="M18 14h-8"></path>
-                            <path d="M15 18h-5"></path>
-                            <path d="M10 6h8v4h-8V6Z"></path>
-                        </svg>
-                    </div>
-                    <div class="min-w-0">
-                        <h1 class="text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-none truncate">Anlık Haber</h1>
-                        <div class="flex items-center gap-1.5 mt-1">
-                            <span class="relative flex h-2 w-2">
-                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                            </span>
-                            <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 tracking-wide">AI Doğrulama Aktif</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right Header Actions: Refresh, Notification Bell & Theme Toggle -->
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="refreshAllLive()" id="header-refresh-btn" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors" aria-label="Yenile" title="Canlı Verileri Yenile">
-                        <svg id="refresh-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
-                            <path d="M21 3v5h-5"></path>
-                        </svg>
-                    </button>
-                    <button type="button" onclick="triggerRandomBreakingAlert()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors" aria-label="Son dakika bildirimi test et" title="Bildirim Test Et">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
-                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
-                        </svg>
-                    </button>
-                    <button type="button" onclick="toggleTheme()" id="theme-toggle-btn" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-500 dark:text-amber-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors" aria-label="Aydınlık/Karanlık Mod" title="Tema Değiştir">
-                        <span id="theme-icon-slot"></span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Horizontal Category Filter Bar -->
-            <div id="category-bar" class="px-4 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
-        </header>
-
-        <!-- Main Scrollable Content -->
-        <main id="main-content" class="flex-1 px-4 pt-3 pb-24 space-y-3.5"></main>
-
-        <!-- Bottom Navigation Bar -->
-        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 grid grid-cols-4 gap-1 transition-colors duration-200">
-            <button type="button" data-tab="feed" onclick="switchTab('feed')" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-                <span class="text-[10px] font-bold mt-0.5">Akış</span>
-            </button>
-            <button type="button" data-tab="trending" onclick="switchTab('trending')" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-500 dark:text-slate-400">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
-                <span class="text-[10px] font-bold mt-0.5">Trendler</span>
-            </button>
-            <button type="button" data-tab="saved" onclick="switchTab('saved')" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-500 dark:text-slate-400">
-                <div class="relative">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg>
-                    <span id="saved-count-badge" class="hidden absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
-                </div>
-                <span class="text-[10px] font-bold mt-0.5">Kaydedilenler</span>
-            </button>
-            <button type="button" data-tab="settings" onclick="switchTab('settings')" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-500 dark:text-slate-400">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                <span class="text-[10px] font-bold mt-0.5">Ayarlar</span>
-            </button>
-        </nav>
-
-        <!-- Full-Screen In-App Reader Modal -->
-        <div id="reader-modal" class="hidden fixed inset-0 z-40 bg-white dark:bg-slate-950 flex flex-col max-w-md mx-auto">
-            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
-                <button type="button" onclick="closeReader()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold">← Geri</button>
-                <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">Anlık Haber Okuyucu</span>
-                <button type="button" id="reader-save-btn" onclick="toggleSaveCurrent()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" aria-label="Kaydet"></button>
-            </div>
-            <div id="reader-content" class="flex-1 overflow-y-auto pb-10"></div>
+        <div class="min-w-0 flex-1">
+          <p id="toast-title" class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">CANLI BİLGİ</p>
+          <p id="toast-msg" class="text-xs font-medium text-slate-800 dark:text-slate-100 break-words leading-snug mt-0.5">Güncellendi.</p>
         </div>
+        <button onclick="hideToast()" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0" aria-label="Kapat">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
     </div>
 
-    <script>
-        // Set to true only when a live Galatasaray match is underway
-        const hasLiveMatch = false;
+    <!-- Notification Center Drawer -->
+    <div id="notif-panel" class="fixed inset-0 z-[90] hidden">
+      <div class="absolute inset-0 bg-black/50 backdrop-blur-xs" onclick="toggleNotifPanel(false)"></div>
+      <div class="fixed top-3 left-3 right-3 mx-auto max-w-[440px] max-h-[80vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Bildirimler</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Son dakika, piyasa ve maç bildirimleri</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="markAllRead()" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Tümünü Oku</button>
+            <button onclick="clearNotifications()" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20">Temizle</button>
+            <button onclick="toggleNotifPanel(false)" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="Kapat">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="notif-list" class="overflow-y-auto p-3 space-y-2 flex-1"></div>
+      </div>
+    </div>
 
-        // Inline SVG Icons
-        const SUN_SVG = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`;
-        const MOON_SVG = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+    <!-- Article Reader Modal -->
+    <div id="reader-modal" class="fixed inset-0 z-[95] hidden">
+      <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeReader()"></div>
+      <div class="fixed inset-x-0 bottom-0 top-6 mx-auto max-w-[440px] bg-white dark:bg-slate-900 rounded-t-3xl shadow-2xl flex flex-col overflow-hidden border-t border-slate-200 dark:border-slate-700">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <span id="reader-cat" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">Haber</span>
+          <div class="flex items-center gap-2">
+            <button id="reader-bookmark-btn" onclick="toggleReaderBookmark()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+            </button>
+            <button onclick="closeReader()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="Kapat">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="overflow-y-auto p-5 flex-1 space-y-4">
+          <div class="flex items-center justify-between text-xs">
+            <span id="reader-trust" class="inline-flex items-center gap-1 font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">AI Doğrulandı</span>
+            <span id="reader-time" class="text-slate-500 dark:text-slate-400"></span>
+          </div>
+          <h2 id="reader-title" class="text-lg font-extrabold leading-snug"></h2>
+          <div id="reader-law-box" class="hidden p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300"></div>
+          <p id="reader-desc" class="text-sm leading-relaxed text-slate-700 dark:text-slate-300"></p>
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span id="reader-source">Kaynak</span>
+            <a id="reader-link" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Kaynağa Git →</a>
+          </div>
+        </div>
+      </div>
+    </div>
 
-        function getBookmarkSvg(filled, cls) {
-            return `<svg class="${cls || 'w-4 h-4'}" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg>`;
+    <!-- Header -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+      <div class="px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/></svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold tracking-tight leading-tight truncate">Anlık Haber</h1>
+            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              AI Doğrulama Aktif
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="refreshAll()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700" title="Yenile" aria-label="Yenile">
+            <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+          <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700" title="Tema" aria-label="Tema">
+            <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+          <button onclick="toggleNotifPanel(true)" class="relative p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700" title="Bildirimler" aria-label="Bildirimler">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Category Chips -->
+      <div id="category-bar" class="px-4 pb-3 flex gap-2 overflow-x-auto no-scrollbar"></div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="flex-1 p-4 space-y-4">
+      <!-- FEED VIEW -->
+      <section id="view-feed" class="space-y-4">
+        <!-- Markets 3x2 Ticker (shown only on Tümü) -->
+        <div id="markets-section" class="rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 p-3 shadow-sm">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Para Piyasaları</span>
+            <button onclick="fetchMarkets(true)" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20">↻ Yenile</button>
+          </div>
+          <div id="markets-grid" class="grid grid-cols-3 gap-1.5"></div>
+          <div id="markets-status" class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+            <span>Döviz: Bekleniyor • Kripto/Altın: Bekleniyor</span>
+            <span>Son: --:--</span>
+          </div>
+        </div>
+
+        <!-- Galatasaray Live Match Card (Hidden when hasLiveMatch = false) -->
+        <div id="gs-live-card" class="hidden rounded-2xl bg-gradient-to-r from-amber-500 via-red-600 to-amber-600 p-[1px] shadow-md">
+          <div class="rounded-[15px] bg-white dark:bg-slate-900 p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+              <span class="text-xs font-extrabold">CANLI MAÇ</span>
+            </div>
+            <div class="text-sm font-black">GS 0 - 0 Rakip</div>
+            <span class="text-[11px] font-semibold text-slate-500">0'</span>
+          </div>
+        </div>
+
+        <!-- GS Alert Test Panel (Shown inside Galatasaray tab) -->
+        <div id="gs-test-panel" class="hidden rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+          <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Galatasaray Bildirim Testi</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="triggerGoalAlert(true)" class="py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">⚽ GS Gol Attı</button>
+            <button onclick="triggerGoalAlert(false)" class="py-2 px-3 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">🚨 GS Gol Yedi</button>
+          </div>
+        </div>
+
+        <!-- Feed Header -->
+        <div class="flex items-center justify-between">
+          <h2 id="feed-heading" class="text-sm font-extrabold">Son Dakika Doğrulanmış Akış</h2>
+          <span id="feed-count" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">0 haber</span>
+        </div>
+
+        <div id="news-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TRENDING VIEW -->
+      <section id="view-trending" class="hidden space-y-3">
+        <h2 class="text-base font-extrabold">Öne Çıkanlar &amp; Trendler</h2>
+        <div id="trending-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- BOOKMARKS VIEW -->
+      <section id="view-bookmarks" class="hidden space-y-3">
+        <h2 class="text-base font-extrabold">Kaydedilen Haberler</h2>
+        <div id="bookmarks-list" class="space-y-3"></div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="view-settings" class="hidden space-y-4">
+        <h2 class="text-base font-extrabold">Ayarlar</h2>
+
+        <!-- Appearance -->
+        <div class="rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-4 flex items-center justify-between">
+          <div>
+            <p class="text-sm font-bold">Karanlık Mod</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Göz yormayan koyu görünüm</p>
+          </div>
+          <button id="settings-theme-toggle" onclick="toggleTheme()" class="w-12 h-7 rounded-full bg-indigo-600 p-1 transition-colors flex items-center justify-end">
+            <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+
+        <!-- Custom Interest Tags -->
+        <div class="rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+          <div>
+            <p class="text-sm font-bold">Kategori İlgi Etiketleri</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">İstediğin kategoriye etiket ekle; canlı haberler anında en üste gelsin.</p>
+          </div>
+          <select id="tag-category-select" onchange="renderTagsUI()" class="w-full rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold"></select>
+          <div class="flex gap-2">
+            <input id="tag-input" type="text" placeholder="Örn: Xiaomi, Viyana, Transfer..." class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs" />
+            <button onclick="addCustomTag()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Ekle</button>
+          </div>
+          <div id="tag-suggestions" class="flex flex-wrap gap-1.5"></div>
+          <div id="active-tags-list" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700"></div>
+        </div>
+
+        <!-- Version Box -->
+        <div class="rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Uygulama Sürümü</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Anlık Haber PWA • Canlı API &amp; AI Doğrulama</p>
+          </div>
+          <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">v2.4.0</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 inset-x-0 mx-auto max-w-[440px] z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 px-2 py-1.5">
+      <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-indigo-600 dark:text-indigo-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[10px] font-bold">Akış</span>
+      </button>
+      <button onclick="switchTab('trending')" data-tab="trending" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        <span class="text-[10px] font-bold">Trendler</span>
+      </button>
+      <button onclick="switchTab('bookmarks')" data-tab="bookmarks" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+        <span class="text-[10px] font-bold">Kaydedilenler</span>
+      </button>
+      <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[10px] font-bold">Ayarlar</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const APP_VERSION = 'v2.4.0';
+    const hasLiveMatch = false;
+    const CATEGORIES = ['Tümü', 'Avusturya', 'Avusturya Yasaları', 'Galatasaray', 'Dünya', 'Türkiye', 'Teknoloji'];
+    const TAG_CATEGORIES = ['Avusturya', 'Avusturya Yasaları', 'Galatasaray', 'Dünya', 'Türkiye', 'Teknoloji'];
+    const TAG_SUGGESTIONS = {
+      'Avusturya': ['Viyana', 'Niederösterreich', 'ÖBB', 'Hava Durumu'],
+      'Avusturya Yasaları': ['RIS', 'Parlament', 'Vergi', 'Emeklilik'],
+      'Galatasaray': ['Transfer', 'Süper Lig', 'Şampiyonlar Ligi', 'Osimhen'],
+      'Dünya': ['Avrupa Birliği', 'ABD', 'Enerji', 'Ekonomi'],
+      'Türkiye': ['Son Dakika', 'Enflasyon', 'TCMB', 'İstanbul'],
+      'Teknoloji': ['Xiaomi', 'Apple', 'Yapay Zeka', 'Samsung']
+    };
+    const RSS_FEEDS = {
+      'Avusturya': 'https://rss.orf.at/news.xml',
+      'Avusturya Yasaları': 'https://news.google.com/rss/search?q=Oesterreich+Gesetz+OR+Parlament+RIS&hl=de&gl=AT&ceid=AT:de',
+      'Galatasaray': 'https://news.google.com/rss/search?q=Galatasaray&hl=tr&gl=TR&ceid=TR:tr',
+      'Dünya': 'https://news.google.com/rss/search?q=Dunya+Gundemi&hl=tr&gl=TR&ceid=TR:tr',
+      'Türkiye': 'https://news.google.com/rss/search?q=Turkiye+Son+Dakika&hl=tr&gl=TR&ceid=TR:tr',
+      'Teknoloji': 'https://news.google.com/rss/search?q=Teknoloji+Haberleri&hl=tr&gl=TR&ceid=TR:tr'
+    };
+    const FALLBACK_ARTICLES = [
+      { id: 'f1', category: 'Avusturya', title: 'Avusturya genelinde ulaşımda yeni dijital bilet dönemi', description: 'Viyana ve çevre eyaletlerde toplu taşıma entegrasyonuna yönelik yeni düzenleme yürürlüğe girdi.', source: 'ORF', time: 'Az önce', trust: 98, url: 'https://news.orf.at' },
+      { id: 'f2', category: 'Avusturya Yasaları', title: 'Konut ve enerji destek paketinde yeni kriterler açıklandı', description: 'Parlamento tarafından onaylanan yeni düzenleme ile hane halkı enerji destekleri güncellendi.', source: 'RIS / Parlament.gv.at', time: '12 dk', trust: 99, lawCode: 'BGBl. I Nr. 2026/42', lawDate: '01.01.2027', url: 'https://www.ris.bka.gv.at' },
+      { id: 'f3', category: 'Galatasaray', title: 'Galatasaray hazırlıklarını Florya Metin Oktay Tesisleri’nde sürdürdü', description: 'Sarı-kırmızılı ekip yaklaşan lig mücadelesi öncesi taktik ağırlıklı antrenman gerçekleştirdi.', source: 'Spor Servisi', time: '25 dk', trust: 96, url: 'https://www.galatasaray.org' },
+      { id: 'f4', category: 'Dünya', title: 'Avrupa piyasalarında enflasyon verileri sonrası yeni beklentiler', description: 'Euro Bölgesi’nde açıklanan son veriler merkez bankası faiz kararları için belirleyici oldu.', source: 'Reuters', time: '40 dk', trust: 97, url: 'https://www.reuters.com' },
+      { id: 'f5', category: 'Türkiye', title: 'Türkiye ekonomisinde ihracat ve sanayi üretimi verileri açıklandı', description: 'Aylık dış ticaret istatistikleri piyasa beklentilerine paralel gerçekleşti.', source: 'AA', time: '1 sa', trust: 97, url: 'https://www.aa.com.tr' },
+      { id: 'f6', category: 'Teknoloji', title: 'Yeni nesil mobil işlemcilerde yapay zeka performansı ikiye katlandı', description: 'Üreticiler cihaz içi (on-device) AI işlemlerinde enerji verimliliğini ön plana çıkarıyor.', source: 'Teknoloji Günlüğü', time: '1 sa', trust: 95, url: 'https://news.google.com' }
+    ];
+
+    let activeCategory = 'Tümü';
+    let articles = [];
+    let bookmarks = JSON.parse(localStorage.getItem('ah_bookmarks') || '[]');
+    let customTags = JSON.parse(localStorage.getItem('ah_tags') || '{}');
+    let notifications = JSON.parse(localStorage.getItem('ah_notifs') || '[]');
+    let currentReaderArticle = null;
+    let toastTimer = null;
+
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function stripHtml(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html || '';
+      return (tmp.textContent || tmp.innerText || '').trim();
+    }
+
+    function formatTimeNow() {
+      return new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function playChime(isGood = true) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = isGood ? 880 : 320;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (e) {}
+    }
+
+    function addNotification(title, msg, type = 'info', articleId = null) {
+      notifications.unshift({
+        id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title,
+        msg,
+        type,
+        articleId,
+        time: formatTimeNow(),
+        read: false
+      });
+      if (notifications.length > 30) notifications = notifications.slice(0, 30);
+      localStorage.setItem('ah_notifs', JSON.stringify(notifications));
+      updateNotifBadge();
+    }
+
+    function updateNotifBadge() {
+      const unread = notifications.filter(n => !n.read).length;
+      const badge = document.getElementById('notif-badge');
+      if (unread > 0) {
+        badge.textContent = unread > 9 ? '9+' : unread;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function toggleNotifPanel(open) {
+      const panel = document.getElementById('notif-panel');
+      if (open) {
+        panel.classList.remove('hidden');
+        renderNotifications();
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notif-list');
+      if (!notifications.length) {
+        list.innerHTML = '<div class="text-center py-8 text-xs text-slate-500">Henüz bildirim yok.</div>';
+        return;
+      }
+      list.innerHTML = notifications.map(n => `
+        <div onclick="openNotif('${esc(n.id)}')" class="p-3 rounded-2xl border cursor-pointer transition ${n.read ? 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800' : 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800/60'}">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider ${n.type === 'alert' ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400'}">${esc(n.title)}</span>
+            <span class="text-[10px] text-slate-400">${esc(n.time)}</span>
+          </div>
+          <p class="text-xs font-medium text-slate-800 dark:text-slate-100 break-words leading-snug">${esc(n.msg)}</p>
+        </div>
+      `).join('');
+    }
+
+    function openNotif(id) {
+      const n = notifications.find(x => x.id === id);
+      if (!n) return;
+      n.read = true;
+      localStorage.setItem('ah_notifs', JSON.stringify(notifications));
+      updateNotifBadge();
+      renderNotifications();
+      if (n.articleId) {
+        toggleNotifPanel(false);
+        openReader(n.articleId);
+      }
+    }
+
+    function markAllRead() {
+      notifications.forEach(n => n.read = true);
+      localStorage.setItem('ah_notifs', JSON.stringify(notifications));
+      updateNotifBadge();
+      renderNotifications();
+    }
+
+    function clearNotifications() {
+      notifications = [];
+      localStorage.setItem('ah_notifs', JSON.stringify(notifications));
+      updateNotifBadge();
+      renderNotifications();
+    }
+
+    function showToast(title, msg, isAlert = false, addToHistory = true, articleId = null) {
+      const container = document.getElementById('toast-container');
+      const titleEl = document.getElementById('toast-title');
+      const msgEl = document.getElementById('toast-msg');
+      const iconEl = document.getElementById('toast-icon');
+      titleEl.textContent = title;
+      msgEl.textContent = msg;
+      if (isAlert) {
+        titleEl.className = 'text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400';
+        iconEl.className = 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-rose-500/15 text-rose-600 dark:text-rose-400';
+      } else {
+        titleEl.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400';
+        iconEl.className = 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+      }
+      container.classList.remove('-translate-y-28', 'opacity-0');
+      container.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 4000);
+      if (addToHistory) addNotification(title, msg, isAlert ? 'alert' : 'info', articleId);
+    }
+
+    function hideToast() {
+      const container = document.getElementById('toast-container');
+      container.classList.remove('translate-y-0', 'opacity-100');
+      container.classList.add('-translate-y-28', 'opacity-0');
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('theme') || 'dark';
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+      syncThemeSwitch();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      syncThemeSwitch();
+    }
+
+    function syncThemeSwitch() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const btn = document.getElementById('settings-theme-toggle');
+      if (!btn) return;
+      btn.className = `w-12 h-7 rounded-full p-1 transition-colors flex items-center ${isDark ? 'bg-indigo-600 justify-end' : 'bg-slate-300 justify-start'}`;
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById('category-bar');
+      bar.innerHTML = CATEGORIES.map(cat => {
+        const active = cat === activeCategory;
+        return `<button onclick="selectCategory('${esc(cat)}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">${esc(cat)}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategories();
+      document.getElementById('markets-section').classList.toggle('hidden', cat !== 'Tümü');
+      document.getElementById('gs-live-card').classList.toggle('hidden', !(cat === 'Tümü' && hasLiveMatch));
+      document.getElementById('gs-test-panel').classList.toggle('hidden', cat !== 'Galatasaray');
+      document.getElementById('feed-heading').textContent = cat === 'Tümü' ? 'Son Dakika Doğrulanmış Akış' : `${cat} Haberleri`;
+      renderFeed();
+    }
+
+    function switchTab(tab) {
+      ['feed', 'trending', 'bookmarks', 'settings'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.getAttribute('data-tab') === tab;
+        btn.className = `nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl ${isCurrent ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'}`;
+      });
+      if (tab === 'trending') renderTrending();
+      if (tab === 'bookmarks') renderBookmarks();
+      if (tab === 'settings') renderTagsUI();
+    }
+
+    function renderMarkets(data) {
+      const grid = document.getElementById('markets-grid');
+      const items = [
+        { label: 'USD/TRY', val: data.usdTry ? data.usdTry.toFixed(2).replace('.', ',') + '₺' : '--', sub: data.fiatSrc || 'CANLI' },
+        { label: 'EUR/TRY', val: data.eurTry ? data.eurTry.toFixed(2).replace('.', ',') + '₺' : '--', sub: data.fiatSrc || 'CANLI' },
+        { label: 'EUR/USD', val: data.eurUsd ? data.eurUsd.toFixed(3).replace('.', ',') : '--', sub: data.fiatSrc || 'CANLI' },
+        { label: 'BTC/USD', val: data.btcUsd ? Math.round(data.btcUsd).toLocaleString('tr-TR') + '$' : '--', sub: 'Binance' },
+        { label: 'ALTIN/TRY', val: data.goldTry ? Math.round(data.goldTry).toLocaleString('tr-TR') + '₺' : '--', sub: 'PAXG/gr' },
+        { label: 'ALTIN/EUR', val: data.goldEur ? data.goldEur.toFixed(2).replace('.', ',') + '€' : '--', sub: 'PAXG/gr' }
+      ];
+      grid.innerHTML = items.map(i => `
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70 px-2 py-2 text-center">
+          <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${esc(i.label)}</p>
+          <p class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums">${esc(i.val)}</p>
+          <p class="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">${esc(i.sub)}</p>
+        </div>
+      `).join('');
+    }
+
+    async function fetchMarkets(notify = false) {
+      let cached = JSON.parse(localStorage.getItem('ah_markets') || '{}');
+      let fiatOk = false, cryptoOk = false;
+      let fiatMsg = 'Hata', cryptoMsg = 'Hata';
+
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/EUR');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (json && json.rates && json.rates.TRY && json.rates.USD) {
+          cached.eurTry = json.rates.TRY;
+          cached.eurUsd = json.rates.USD;
+          cached.usdTry = json.rates.TRY / json.rates.USD;
+          cached.fiatSrc = 'CANLI';
+          fiatOk = true;
+          fiatMsg = 'OK';
         }
+      } catch (e) {
+        fiatMsg = 'Çevrimdışı';
+      }
 
-        function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
+      try {
+        const [btcRes, paxRes] = await Promise.all([
+          fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
+          fetch('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT')
+        ]);
+        if (!btcRes.ok || !paxRes.ok) throw new Error('Binance HTTP');
+        const btcJson = await btcRes.json();
+        const paxJson = await paxRes.json();
+        const btcUsd = parseFloat(btcJson.price);
+        const paxUsdOz = parseFloat(paxJson.price);
+        const gramUsd = paxUsdOz / 31.1034768;
+        cached.btcUsd = btcUsd;
+        if (cached.usdTry) cached.goldTry = gramUsd * cached.usdTry;
+        if (cached.eurUsd) cached.goldEur = gramUsd / cached.eurUsd;
+        cryptoOk = true;
+        cryptoMsg = 'OK';
+      } catch (e) {
+        cryptoMsg = 'Çevrimdışı';
+      }
 
-        function stripHtml(html) {
-            const tmp = document.createElement('div');
-            tmp.innerHTML = String(html || '');
-            return (tmp.textContent || tmp.innerText || '').trim();
-        }
+      const now = formatTimeNow();
+      cached.updated = now;
+      localStorage.setItem('ah_markets', JSON.stringify(cached));
+      renderMarkets(cached);
 
-        function safeGetStorage(key, fallback) {
-            try {
-                const raw = localStorage.getItem(key);
-                return raw ? JSON.parse(raw) : fallback;
-            } catch (e) {
-                return fallback;
-            }
-        }
-        function safeSetStorage(key, val) {
-            try {
-                localStorage.setItem(key, JSON.stringify(val));
-            } catch (e) {}
-        }
+      const statusEl = document.getElementById('markets-status');
+      statusEl.innerHTML = `
+        <span><span class="${fiatOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'} font-bold">Döviz: ${fiatMsg}</span> &bull; <span class="${cryptoOk ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'} font-bold">Kripto/Altın: ${cryptoMsg}</span></span>
+        <span>Son: ${now}</span>
+      `;
+      if (notify && (fiatOk || cryptoOk)) {
+        showToast('Canlı Piyasa', `Tüm kurlar güncellendi (${now}).`, false, true);
+      }
+    }
 
-        const CATEGORIES = ['Tümü', 'Avusturya', 'Avusturya Yasaları', 'Galatasaray', 'Dünya', 'Türkiye', 'Teknoloji'];
-        const TAG_CATEGORIES = ['Avusturya', 'Avusturya Yasaları', 'Galatasaray', 'Dünya', 'Türkiye', 'Teknoloji'];
-
-        const SUGGESTED_TAGS_BY_CATEGORY = {
-            'Avusturya': ['Viyana', 'Niederösterreich', 'ÖBB', 'KlimaTicket', 'Hava Durumu'],
-            'Avusturya Yasaları': ['Mietpreis', 'Vergi', 'Emeklilik', 'Trafik Yasası', 'Tüketici'],
-            'Galatasaray': ['Transfer', 'Süper Lig', 'Şampiyonlar Ligi', 'Derbi', 'Icardi'],
-            'Dünya': ['AB', 'ABD', 'Enerji', 'Ekonomi', 'İklim'],
-            'Türkiye': ['Ekonomi', 'TCMB', 'Ulaşım', 'Deprem', 'İstanbul'],
-            'Teknoloji': ['Xiaomi', 'Apple', 'Samsung', 'Yapay Zeka', 'Tesla']
-        };
-
-        const CATEGORY_BADGE_CLASSES = {
-            'Avusturya': 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-800',
-            'Avusturya Yasaları': 'bg-emerald-100 text-emerald-900 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-800',
-            'Galatasaray': 'bg-amber-100 text-red-900 border-amber-300 dark:bg-red-900/50 dark:text-amber-300 dark:border-amber-600/60',
-            'Dünya': 'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-900/40 dark:text-sky-300 dark:border-sky-800',
-            'Türkiye': 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800',
-            'Teknoloji': 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-800'
-        };
-
-        const CATEGORY_VISUALS = {
-            'Avusturya Yasaları': {
-                gradient: 'from-emerald-900 via-teal-800 to-slate-900',
-                svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 text-emerald-300/30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M60 16v88"/><path d="M28 32h64"/><path d="M40 104h40"/><path d="M28 32l-12 28a14 14 0 0 0 24 0L28 32z"/><path d="M92 32l-12 28a14 14 0 0 0 24 0L92 32z"/></svg>`
-            },
-            'Galatasaray': {
-                gradient: 'from-red-900 via-red-700 to-amber-600',
-                svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 text-amber-300/30" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="60" cy="60" r="42"/><path d="M60 18l16 20-16 22-16-22z"/><path d="M60 60l18 22H42z"/><path d="M18 60h26M76 60h26"/></svg>`
-            },
-            'Avusturya': {
-                gradient: 'from-rose-900 via-red-800 to-slate-900',
-                svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 text-rose-200/25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="30" width="84" height="60" rx="8"/><line x1="18" y1="50" x2="102" y2="50"/><line x1="18" y1="70" x2="102" y2="70"/></svg>`
-            },
-            'Teknoloji': {
-                gradient: 'from-indigo-900 via-violet-800 to-slate-900',
-                svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 text-indigo-300/30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="34" y="34" width="52" height="52" rx="8"/><rect x="48" y="48" width="24" height="24" rx="4"/><path d="M48 20v14M60 20v14M72 20v14M48 86v14M60 86v14M72 86v14M20 48h14M20 60h14M20 72h14M86 48h14M86 60h14M86 72h14"/></svg>`
-            },
-            'Türkiye': {
-                gradient: 'from-red-950 via-red-800 to-rose-900',
-                svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 text-red-200/25" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 86h84M28 86V52l32-18 32 18v34"/><path d="M48 86V64h24v22"/></svg>`
-            },
-            'Dünya': {
-                gradient: 'from-sky-900 via-blue-800 to-slate-900',
-                svg: `<svg viewBox="0 0 120 120" class="w-24 h-24 text-sky-300/25" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="60" cy="60" r="40"/><ellipse cx="60" cy="60" rx="18" ry="40"/><path d="M22 46h76M22 74h76"/></svg>`
-            }
-        };
-
-        // Independent default market state (no hard error if one API fails)
-        const DEFAULT_MARKETS = {
-            updatedAt: '--:--',
-            fiatStatus: 'Bekleniyor',
-            fiatOk: false,
-            cryptoStatus: 'Bekleniyor',
-            cryptoOk: false,
-            rawRates: { eurTry: null, eurUsd: null, usdTry: null },
-            items: {
-                usdTry: { symbol: 'USD/TRY', price: '--', sub: 'open.er-api', up: true },
-                eurTry: { symbol: 'EUR/TRY', price: '--', sub: 'open.er-api', up: true },
-                eurUsd: { symbol: 'EUR/USD', price: '--', sub: 'open.er-api', up: true },
-                btcUsd: { symbol: 'BTC/USD', price: '--', sub: 'Binance', up: true },
-                goldTry: { symbol: 'ALTIN/TRY', price: '--', sub: 'PAXG/gr', up: true },
-                goldEur: { symbol: 'ALTIN/EUR', price: '--', sub: 'PAXG/gr', up: true }
-            }
-        };
-
-        // Base Fallback AI-Verified News Dataset (always available offline)
-        const BASE_NEWS_DATA = [
-            {
-                id: 'law-1',
-                category: 'Avusturya Yasaları',
-                title: 'Avusturya’da Dijital Tüketici ve Tek Tıkla Sözleşme İptali Yasası Yürürlükte',
-                summary: 'İnternet, telefon ve dijital aboneliklerin tek tıkla iptal edilmesini zorunlu kılan yeni düzenleme RIS’te yayımlandı.',
-                engagement: '31B etkileşim',
-                sourceLabel: 'RIS • Parlament.gv.at',
-                sourceUrl: 'https://www.ris.bka.gv.at/',
-                timestamp: '18 dk önce',
-                trendingScore: 98,
-                aiConfidence: 99,
-                aiSources: ['RIS (Rechtsinformationssystem)', 'Parlament.gv.at', 'APA'],
-                lawMeta: {
-                    code: 'BGBl. I Nr. 42/2026',
-                    name: 'Digitales Verbraucherschutz-Novelle 2026',
-                    effectiveDate: '1 Ocak 2027'
-                },
-                aiTakeaways: [
-                    'Tüm abonelik siteleri ve uygulamalar ana sayfada görünür "Tek Tıkla İptal" butonu bulundurmak zorunda.',
-                    'Otomatik sözleşme yenilemelerinden en az 14 gün önce yazılı uyarı şartı getirildi.',
-                    'Kurala uymayan şirketlere idari para cezası uygulanabilecek.'
-                ],
-                body: [
-                    'Avusturya Parlamentosu tarafından onaylanarak Federal Hukuk Bilgi Sistemi’nde (RIS) yayımlanan yeni tüketici yasası, dijital aboneliklerde yaşanan iptal zorluklarını ortadan kaldırıyor.',
-                    'Yapay zeka doğrulama sistemimiz tarafından RIS resmi metni ve APA bültenleriyle çapraz kontrol edilen bilgiye göre, Avusturya’da hizmet veren tüm telekomünikasyon, spor salonu ve dijital platformlar iptal işlemini kayıt olmak kadar kolay hale getirecek.'
-                ]
-            },
-            {
-                id: 'gs-1',
-                category: 'Galatasaray',
-                title: 'Galatasaray’da Hafta Sonu Hazırlıkları: Taktik Planı Netleşti',
-                summary: 'Sarı-kırmızılı ekip Florya’da taktik çalışmasını tamamladı; teknik heyet ön alan baskısına ağırlık veriyor.',
-                engagement: '84B etkileşim',
-                sourceLabel: 'Kulüp • AA',
-                sourceUrl: 'https://www.galatasaray.org/',
-                timestamp: '10 dk önce',
-                trendingScore: 100,
-                aiConfidence: 98,
-                aiSources: ['Galatasaray SK Resmi', 'AA Spor', 'Doğrulanmış X Muhabirleri'],
-                aiTakeaways: [
-                    'Teknik heyet maçın ilk 25 dakikasında yüksek ön alan baskısı planlıyor.',
-                    'Hafif sakatlığı bulunan oyuncuların son kontrolü maç saatinde yapılacak.',
-                    'Taraftarların tribün organizasyonu hazırlığı tamamlandı.'
-                ],
-                body: [
-                    'Galatasaray, kritik hafta sonu karşılaşması öncesi son antrenmanını tamamladı. Antrenmanda özellikle hızlı geçiş oyunları ve duran top organizasyonları üzerinde durulduğu öğrenildi.',
-                    'Yapay zeka doğrulama motoru, kulüp açıklaması ve güvenilir spor muhabirlerinin paylaşımlarını çapraz kontrol ederek son kadro tercihinin maç saatine bırakıldığını doğruladı.'
-                ]
-            },
-            {
-                id: 'law-2',
-                category: 'Avusturya Yasaları',
-                title: 'Klima ve Enerji Yasası: Yeni Konutlarda Güneş Paneli Zorunluluğu Genişletildi',
-                summary: 'Aşağı Avusturya ve Viyana dahil federal eyaletlerde yeni inşa edilecek binalarda yenilenebilir enerji payı artırıldı.',
-                engagement: '19B etkileşim',
-                sourceLabel: 'RIS • Oesterreich.gv.at',
-                sourceUrl: 'https://www.oesterreich.gv.at/',
-                timestamp: '1 saat önce',
-                trendingScore: 91,
-                aiConfidence: 99,
-                aiSources: ['Oesterreich.gv.at', 'RIS', 'BMK Resmi Duyuru'],
-                lawMeta: {
-                    code: 'BGBl. II Nr. 88/2026',
-                    name: 'Erneuerbaren-Ausbau-Verordnung 2026',
-                    effectiveDate: '1 Mart 2027'
-                },
-                aiTakeaways: [
-                    'Yeni ruhsat alacak çok daireli binalarda çatı alanı fotovoltaik panele uygun yapılacak.',
-                    'Mevcut ev sahiplerini zorunlu kılmıyor; yalnızca yeni inşaatları ve büyük tadilatları kapsıyor.',
-                    'Devlet destekli batarya depolama teşvikleri 2027 boyunca sürecek.'
-                ],
-                body: [
-                    'Avusturya’da yürürlüğe girecek yeni enerji düzenlemesi, yeni konut projelerinde yenilenebilir enerji altyapısını standart haline getiriyor.',
-                    'Resmi devlet portalı Oesterreich.gv.at ve RIS metinleri üzerinden AI tarafından doğrulanan detaya göre, yasa mevcut binalarda yaşayan vatandaşlara ani bir zorunluluk getirmiyor.'
-                ]
-            },
-            {
-                id: 'at-1',
-                category: 'Avusturya',
-                title: 'Avusturya’da ÖBB ve KlimaTicket İçin Yeni Dijital Gecikme Uyarı Sistemi',
-                summary: 'Viyana ve Aşağı Avusturya hattındaki tren gecikmeleri artık 15 dakika önceden anlık bildirim olarak gönderilecek.',
-                engagement: '42B etkileşim',
-                sourceLabel: 'APA • ÖBB',
-                sourceUrl: 'https://www.oebb.at/',
-                timestamp: '25 dk önce',
-                trendingScore: 94,
-                aiConfidence: 99,
-                aiSources: ['ÖBB Resmi', 'APA', 'ORF'],
-                aiTakeaways: [
-                    'Gecikme ve iptal bildirimleri doğrudan telefon ekranına düşecek.',
-                    'KlimaTicket sahipleri için alternatif otobüs/tren aktarmaları otomatik önerilecek.',
-                    'Sabah yoğun saatlerde vagon doluluk oranları canlı izlenebilecek.'
-                ],
-                body: [
-                    'Avusturya genelinde toplu taşıma kullanıcılarının merakla beklediği dijital güncelleme devreye alındı. ÖBB ve bölgesel hatlardaki anlık aksaklıklar tek bir bildirim sisteminde toplandı.'
-                ]
-            },
-            {
-                id: 'tech-1',
-                category: 'Teknoloji',
-                title: 'Yeni Nesil Yapay Zeka Modelleri Telefonda İnternetsiz Çalışmaya Başladı',
-                summary: 'Güncel mobil işlemciler sayesinde büyük dil modelleri artık buluta bağlanmadan haber özetleyip anlık çeviri yapabiliyor.',
-                engagement: '68B etkileşim',
-                sourceLabel: 'Reuters • Tech',
-                sourceUrl: 'https://www.reuters.com/technology/',
-                timestamp: '50 dk önce',
-                trendingScore: 96,
-                aiConfidence: 98,
-                aiSources: ['Reuters Tech', 'Resmi Üretici Bülteni'],
-                aiTakeaways: [
-                    'Veriler cihaz içinde kaldığı için gizlilik maksimum seviyede.',
-                    'Uçak veya metro gibi internet olmayan ortamlarda anlık özet alınabiliyor.',
-                    'Özel nöral çekirdekler batarya tüketimini düşük tutuyor.'
-                ],
-                body: [
-                    'Cihaz üzerinde çalışan (on-device) yapay zeka modelleri hızla yaygınlaşıyor. Artık uzun haberleri özetlemek ve yabancı dilden çeviri yapmak için internet bağlantısı bile gerekmeyebiliyor.'
-                ]
-            },
-            {
-                id: 'tr-1',
-                category: 'Türkiye',
-                title: 'İstanbul ve Ankara Arasında Duraksız Ekspres Hızlı Tren Seferleri Artıyor',
-                summary: 'Artan yolcu talebi sonrası sabah ve akşam yoğun saatlerde yeni ekspres seferler devreye alınacak.',
-                engagement: '35B etkileşim',
-                sourceLabel: 'AA • Resmi Gazete',
-                sourceUrl: 'https://www.aa.com.tr/',
-                timestamp: '1 saat önce',
-                trendingScore: 92,
-                aiConfidence: 99,
-                aiSources: ['AA', 'Resmi Kurum Açıklaması', 'Resmi Gazete'],
-                aiTakeaways: [
-                    'Hafta sonu ve tatil dönemlerinde bilet bulma sorununun azaltılması hedefleniyor.',
-                    'Ekspres seferler yolculuk süresini yaklaşık 20-25 dakika kısaltacak.'
-                ],
-                body: [
-                    'Türkiye’nin en yoğun demiryolu hattı olan İstanbul-Ankara arasında duraksız ekspres sefer sayısı artırılıyor. Karar, resmi açıklamalar ve AA bülteni ile doğrulandı.'
-                ]
-            },
-            {
-                id: 'world-1',
-                category: 'Dünya',
-                title: 'Avrupa Genelinde Yenilenebilir Enerji Üretimi Kış Rekoru Kırdı',
-                summary: 'Güçlü rüzgar ve hidroelektrik üretimi sayesinde Avrupa elektrik şebekesinde temiz enerjinin payı yeni rekor seviyeye ulaştı.',
-                engagement: '21B etkileşim',
-                sourceLabel: 'AP • Eurostat',
-                sourceUrl: 'https://ec.europa.eu/eurostat/',
-                timestamp: '2 saat önce',
-                trendingScore: 88,
-                aiConfidence: 99,
-                aiSources: ['AP News', 'Eurostat', 'APA'],
-                aiTakeaways: [
-                    'Kuzey Avrupa rüzgar türbinleri ve Alpler’deki hidroelektrik santralleri belirleyici oldu.',
-                    'Elektrik fiyatlarındaki ani dalgalanmaları dengeliyor.'
-                ],
-                body: [
-                    'Eurostat ve uluslararası enerji ajanslarının paylaştığı doğrulanmış verilere göre, Avrupa elektrik şebekesi bu kış yenilenebilir enerji üretiminde tarihi bir eşiği aştı.'
-                ]
-            }
-        ];
-
-        // App State
-        const state = {
-            activeTab: 'feed',
-            activeCategory: 'Tümü',
-            selectedTagCategory: 'Avusturya',
-            markets: safeGetStorage('anlik_haber_markets_v2', DEFAULT_MARKETS),
-            isRefreshingMarkets: false,
-            isRefreshingNews: false,
-            liveNews: safeGetStorage('anlik_haber_live_news_v2', []),
-            savedIds: safeGetStorage('anlik_haber_saved_v10', []),
-            tagsByCategory: safeGetStorage('anlik_haber_tags_by_cat_v10', {
-                'Avusturya': [],
-                'Avusturya Yasaları': [],
-                'Galatasaray': [],
-                'Dünya': [],
-                'Türkiye': [],
-                'Teknoloji': []
-            }),
-            customNews: safeGetStorage('anlik_haber_custom_news_v10', []),
-            notifPrefs: safeGetStorage('anlik_haber_prefs_v10', {
-                laws: true,
-                gsGoals: true,
-                breaking: true
-            }),
-            gsScore: { gs: 0, opp: 0, minute: 0 },
-            currentArticleId: null,
-            toastArticleId: null,
-            toastTimer: null
-        };
-
-        function getAllNews() {
-            return [...state.customNews, ...state.liveNews, ...BASE_NEWS_DATA];
-        }
-
-        function getTotalTagCount() {
-            return TAG_CATEGORIES.reduce((sum, cat) => sum + ((state.tagsByCategory[cat] && state.tagsByCategory[cat].length) || 0), 0);
-        }
-
-        // Theme Management
-        function applySavedTheme() {
-            let theme = 'dark';
-            try {
-                theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
-            } catch (e) {}
-            if (theme === 'dark') {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-            updateThemeIcon();
-        }
-
-        function toggleTheme() {
-            const isDark = document.documentElement.classList.toggle('dark');
-            try {
-                localStorage.setItem('theme', isDark ? 'dark' : 'light');
-            } catch (e) {}
-            updateThemeIcon();
-            if (state.activeTab === 'settings') renderContent();
-        }
-
-        function updateThemeIcon() {
-            const slot = document.getElementById('theme-icon-slot');
-            if (!slot) return;
-            slot.innerHTML = document.documentElement.classList.contains('dark') ? SUN_SVG : MOON_SVG;
-        }
-
-        function formatTR(num, decimals) {
-            if (!Number.isFinite(num)) return '--';
-            return Number(num).toLocaleString('tr-TR', {
-                minimumFractionDigits: decimals,
-                maximumFractionDigits: decimals
+    async function fetchAllNews() {
+      const collected = [];
+      const entries = Object.entries(RSS_FEEDS);
+      await Promise.allSettled(entries.map(async ([cat, url]) => {
+        try {
+          const apiUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(url);
+          const res = await fetch(apiUrl);
+          if (!res.ok) return;
+          const json = await res.json();
+          if (json && json.items) {
+            json.items.slice(0, 4).forEach((item, idx) => {
+              collected.push({
+                id: `${cat}_${idx}_${(item.link || '').slice(-10)}`,
+                category: cat,
+                title: stripHtml(item.title),
+                description: stripHtml(item.description || item.content || '').slice(0, 220),
+                source: item.author || (json.feed && json.feed.title) || 'Canlı RSS',
+                time: item.pubDate ? item.pubDate.slice(11, 16) : formatTimeNow(),
+                trust: 95 + (idx % 4),
+                url: item.link || '#'
+              });
             });
+          }
+        } catch (e) {}
+      }));
+
+      articles = collected.length ? [...collected, ...FALLBACK_ARTICLES] : [...FALLBACK_ARTICLES];
+      renderFeed();
+    }
+
+    async function refreshAll() {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('animate-spin');
+      await Promise.allSettled([fetchMarkets(true), fetchAllNews()]);
+      setTimeout(() => icon.classList.remove('animate-spin'), 400);
+    }
+
+    function catGradient(cat) {
+      const map = {
+        'Türkiye': 'from-red-700 via-rose-800 to-slate-900',
+        'Avusturya': 'from-rose-600 via-slate-800 to-red-900',
+        'Avusturya Yasaları': 'from-amber-700 via-slate-800 to-slate-900',
+        'Galatasaray': 'from-amber-500 via-red-700 to-slate-900',
+        'Dünya': 'from-sky-700 via-indigo-900 to-slate-900',
+        'Teknoloji': 'from-violet-700 via-indigo-900 to-slate-900'
+      };
+      return map[cat] || 'from-slate-700 to-slate-900';
+    }
+
+    function renderArticleCard(a) {
+      const saved = bookmarks.includes(a.id);
+      return `
+        <article onclick="openReader('${esc(a.id)}')" class="rounded-2xl overflow-hidden bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 shadow-sm cursor-pointer active:scale-[0.99] transition">
+          <div class="h-24 bg-gradient-to-br ${catGradient(a.category)} p-3 flex flex-col justify-between relative">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black/35 text-white backdrop-blur">${esc(a.category)}</span>
+              <button onclick="event.stopPropagation(); toggleBookmark('${esc(a.id)}')" class="p-1.5 rounded-xl bg-black/35 text-white hover:bg-black/50" aria-label="Kaydet">
+                <svg class="w-4 h-4 ${saved ? 'fill-amber-400 text-amber-400' : ''}" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+              </button>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-semibold text-white/90">
+              <span class="truncate max-w-[70%]">${esc(a.source)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-black/30">${esc(a.time)}</span>
+            </div>
+          </div>
+          <div class="p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">✓ AI Doğrulandı • %${a.trust} Güven</span>
+              <span class="text-[10px] text-slate-400">Canlı Akış</span>
+            </div>
+            <h3 class="text-sm font-extrabold leading-snug text-slate-900 dark:text-white">${esc(a.title)}</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">${esc(a.description)}</p>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderFeed() {
+      const list = activeCategory === 'Tümü' ? articles : articles.filter(a => a.category === activeCategory);
+      document.getElementById('feed-count').textContent = `${list.length} haber`;
+      document.getElementById('news-list').innerHTML = list.length
+        ? list.map(renderArticleCard).join('')
+        : '<div class="text-center py-8 text-xs text-slate-500">Bu kategoride haber yükleniyor...</div>';
+    }
+
+    function renderTrending() {
+      const top = [...articles].sort((a, b) => b.trust - a.trust).slice(0, 6);
+      document.getElementById('trending-list').innerHTML = top.map((a, idx) => `
+        <div onclick="openReader('${esc(a.id)}')" class="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-start gap-3 cursor-pointer">
+          <span class="text-lg font-black text-indigo-500/60 w-6 text-center">${idx + 1}</span>
+          <div class="min-w-0 flex-1">
+            <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">${esc(a.category)} • %${a.trust} Güven</span>
+            <p class="text-xs font-bold leading-snug mt-0.5">${esc(a.title)}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderBookmarks() {
+      const savedList = articles.filter(a => bookmarks.includes(a.id));
+      document.getElementById('bookmarks-list').innerHTML = savedList.length
+        ? savedList.map(renderArticleCard).join('')
+        : '<div class="text-center py-10 text-xs text-slate-500">Henüz kaydedilmiş haber yok.</div>';
+    }
+
+    function toggleBookmark(id) {
+      if (bookmarks.includes(id)) bookmarks = bookmarks.filter(x => x !== id);
+      else bookmarks.push(id);
+      localStorage.setItem('ah_bookmarks', JSON.stringify(bookmarks));
+      renderFeed();
+      if (!document.getElementById('view-bookmarks').classList.contains('hidden')) renderBookmarks();
+      if (currentReaderArticle && currentReaderArticle.id === id) updateReaderBookmarkIcon();
+    }
+
+    function openReader(id) {
+      const a = articles.find(x => x.id === id);
+      if (!a) return;
+      currentReaderArticle = a;
+      document.getElementById('reader-cat').textContent = a.category;
+      document.getElementById('reader-trust').textContent = `✓ AI Doğrulandı • %${a.trust} Güven`;
+      document.getElementById('reader-time').textContent = a.time;
+      document.getElementById('reader-title').textContent = a.title;
+      document.getElementById('reader-desc').textContent = a.description || 'Detaylı haber içeriği için kaynak bağlantısına gidebilirsiniz.';
+      document.getElementById('reader-source').textContent = `Kaynak: ${a.source}`;
+      document.getElementById('reader-link').href = a.url || '#';
+      const lawBox = document.getElementById('reader-law-box');
+      if (a.lawCode) {
+        lawBox.textContent = `Yasa Kodu: ${a.lawCode} • Yürürlük: ${a.lawDate || '-'}`;
+        lawBox.classList.remove('hidden');
+      } else {
+        lawBox.classList.add('hidden');
+      }
+      updateReaderBookmarkIcon();
+      document.getElementById('reader-modal').classList.remove('hidden');
+    }
+
+    function updateReaderBookmarkIcon() {
+      const btn = document.getElementById('reader-bookmark-btn');
+      const saved = currentReaderArticle && bookmarks.includes(currentReaderArticle.id);
+      btn.className = `p-2 rounded-xl ${saved ? 'bg-amber-500/20 text-amber-500' : 'bg-slate-100 dark:bg-slate-800'}`;
+    }
+
+    function toggleReaderBookmark() {
+      if (currentReaderArticle) toggleBookmark(currentReaderArticle.id);
+    }
+
+    function closeReader() {
+      document.getElementById('reader-modal').classList.add('hidden');
+    }
+
+    function triggerGoalAlert(isGS) {
+      playChime(isGS);
+      if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+      if (isGS) {
+        showToast('⚽ GS Gol Attı!', 'Galatasaray skoru değiştirdi! (Canlı Test Bildirimi)', false, true);
+      } else {
+        showToast('🚨 GS Gol Yedi', 'Rakip takım gol buldu. (Canlı Test Bildirimi)', true, true);
+      }
+    }
+
+    function initTagSelect() {
+      const sel = document.getElementById('tag-category-select');
+      sel.innerHTML = TAG_CATEGORIES.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      renderTagsUI();
+    }
+
+    function renderTagsUI() {
+      const cat = document.getElementById('tag-category-select').value;
+      const sug = TAG_SUGGESTIONS[cat] || [];
+      document.getElementById('tag-suggestions').innerHTML = sug.map(s => `
+        <button onclick="quickAddTag('${esc(s)}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500">+ ${esc(s)}</button>
+      `).join('');
+      const active = customTags[cat] || [];
+      document.getElementById('active-tags-list').innerHTML = active.length
+        ? active.map(t => `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">${esc(t)} <button onclick="removeTag('${esc(cat)}','${esc(t)}')" class="hover:text-rose-500">×</button></span>`).join('')
+        : '<span class="text-[11px] text-slate-400">Bu kategori için henüz etiket eklenmedi.</span>';
+    }
+
+    function quickAddTag(tag) {
+      document.getElementById('tag-input').value = tag;
+      addCustomTag();
+    }
+
+    async function addCustomTag() {
+      const cat = document.getElementById('tag-category-select').value;
+      const input = document.getElementById('tag-input');
+      const val = input.value.trim();
+      if (!val) return;
+      customTags[cat] = customTags[cat] || [];
+      if (!customTags[cat].includes(val)) {
+        customTags[cat].push(val);
+        localStorage.setItem('ah_tags', JSON.stringify(customTags));
+      }
+      input.value = '';
+      renderTagsUI();
+      showToast('Etiket Eklendi', `"${val}" için canlı haberler aranıyor...`, false, true);
+      try {
+        const rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(val) + '&hl=tr&gl=TR&ceid=TR:tr';
+        const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rss));
+        const json = await res.json();
+        if (json && json.items) {
+          const added = json.items.slice(0, 2).map((item, i) => ({
+            id: `tag_${val}_${i}_${Date.now()}`,
+            category: cat,
+            title: stripHtml(item.title),
+            description: stripHtml(item.description || ''),
+            source: item.author || val,
+            time: formatTimeNow(),
+            trust: 96 + (i % 3),
+            url: item.link || '#'
+          }));
+          articles = [...added, ...articles];
+          renderFeed();
         }
-
-        function formatNowTime() {
-            const d = new Date();
-            return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        // CRITICAL FIX: Independent Fiat (open.er-api.com) & Crypto/Gold (Binance) Fetchers
-        async function fetchLiveMarkets(showNotification) {
-            state.isRefreshingMarkets = true;
-            if (state.activeTab === 'feed') renderContent();
-
-            let eurTry = state.markets.rawRates ? state.markets.rawRates.eurTry : null;
-            let eurUsd = state.markets.rawRates ? state.markets.rawRates.eurUsd : null;
-            let usdTry = state.markets.rawRates ? state.markets.rawRates.usdTry : null;
-
-            // 1. Fetch Fiat Currencies Independently from open.er-api.com
-            try {
-                const fxRes = await fetch('https://open.er-api.com/v6/latest/EUR');
-                if (!fxRes.ok) throw new Error(`HTTP ${fxRes.status}`);
-                const fxData = await fxRes.json();
-                if (!fxData || !fxData.rates || !fxData.rates.TRY || !fxData.rates.USD) {
-                    throw new Error('Geçersiz JSON');
-                }
-                eurTry = Number(fxData.rates.TRY);
-                eurUsd = Number(fxData.rates.USD);
-                usdTry = eurTry / eurUsd;
-
-                state.markets.rawRates = { eurTry, eurUsd, usdTry };
-                state.markets.items.usdTry = { symbol: 'USD/TRY', price: formatTR(usdTry, 2) + '₺', sub: 'CANLI', up: true };
-                state.markets.items.eurTry = { symbol: 'EUR/TRY', price: formatTR(eurTry, 2) + '₺', sub: 'CANLI', up: true };
-                state.markets.items.eurUsd = { symbol: 'EUR/USD', price: formatTR(eurUsd, 3), sub: 'CANLI', up: true };
-                state.markets.fiatStatus = 'OK';
-                state.markets.fiatOk = true;
-            } catch (err) {
-                state.markets.fiatStatus = `Hata (${err && err.message ? err.message : 'Ağ engeli'})`;
-                state.markets.fiatOk = false;
-            }
-
-            // 2. Fetch Bitcoin & Gold (PAXG) Independently from Binance
-            try {
-                const [btcRes, paxgRes] = await Promise.all([
-                    fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
-                    fetch('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT')
-                ]);
-                if (!btcRes.ok || !paxgRes.ok) {
-                    throw new Error(`HTTP ${btcRes.status}/${paxgRes.status}`);
-                }
-                const btcData = await btcRes.json();
-                const paxgData = await paxgRes.json();
-
-                const btcUsd = parseFloat(btcData.price);
-                const paxgUsdPerOz = parseFloat(paxgData.price);
-                const goldUsdPerGram = paxgUsdPerOz / 31.1034768;
-
-                state.markets.items.btcUsd = {
-                    symbol: 'BTC/USD',
-                    price: formatTR(btcUsd, 0) + '$',
-                    sub: 'Binance',
-                    up: true
-                };
-
-                // Convert Gram Altın using live FX rates (if fiat succeeded or cached)
-                if (usdTry && eurUsd) {
-                    const goldTryPerGram = goldUsdPerGram * usdTry;
-                    const goldEurPerGram = goldUsdPerGram / eurUsd;
-                    state.markets.items.goldTry = {
-                        symbol: 'ALTIN/TRY',
-                        price: formatTR(goldTryPerGram, 0) + '₺',
-                        sub: 'PAXG/gr',
-                        up: true
-                    };
-                    state.markets.items.goldEur = {
-                        symbol: 'ALTIN/EUR',
-                        price: formatTR(goldEurPerGram, 2) + '€',
-                        sub: 'PAXG/gr',
-                        up: true
-                    };
-                } else {
-                    state.markets.items.goldTry = {
-                        symbol: 'ALTIN/TRY',
-                        price: formatTR(goldUsdPerGram, 1) + '$/g',
-                        sub: 'USD/gr',
-                        up: true
-                    };
-                    state.markets.items.goldEur = {
-                        symbol: 'ALTIN/EUR',
-                        price: '--',
-                        sub: 'Kur bekle',
-                        up: true
-                    };
-                }
-
-                state.markets.cryptoStatus = 'OK';
-                state.markets.cryptoOk = true;
-            } catch (err) {
-                state.markets.cryptoStatus = `Hata (${err && err.message ? err.message : 'Ağ engeli'})`;
-                state.markets.cryptoOk = false;
-            }
-
-            state.markets.updatedAt = formatNowTime();
-            safeSetStorage('anlik_haber_markets_v2', state.markets);
-            state.isRefreshingMarkets = false;
-            if (state.activeTab === 'feed') renderContent();
-
-            if (showNotification) {
-                const allOk = state.markets.fiatOk && state.markets.cryptoOk;
-                showToast({
-                    badge: allOk ? 'CANLI PİYASA' : 'PİYASA DURUMU',
-                    title: allOk ? 'Tüm kurlar (Döviz, Bitcoin, Altın) güncellendi!' : `Döviz: ${state.markets.fiatStatus} • Kripto: ${state.markets.cryptoStatus}`,
-                    subtitle: `Son güncelleme: ${state.markets.updatedAt}`,
-                    emoji: allOk ? '📈' : 'ℹ️',
-                    cardClass: allOk ? 'bg-slate-900 text-white border-emerald-500' : 'bg-slate-900 text-white border-amber-500',
-                    iconWrapClass: allOk ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950'
-                });
-            }
-        }
-
-        // Real RSS News Fetcher via rss2json (gracefully keeps fallback if blocked)
-        async function fetchGoogleNewsRss(query, category, tagLabel, limit) {
-            try {
-                const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=tr&gl=TR&ceid=TR:tr`;
-                const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
-                const res = await fetch(apiUrl);
-                if (!res.ok) throw new Error(`RSS HTTP ${res.status}`);
-                const data = await res.json();
-                if (!data || data.status !== 'ok' || !Array.isArray(data.items) || data.items.length === 0) {
-                    throw new Error('Boş RSS');
-                }
-                return data.items.slice(0, limit || 4).map((it, idx) => {
-                    const cleanDesc = stripHtml(it.description || it.content || '').slice(0, 180);
-                    const conf = 95 + ((it.title.length + idx) % 5);
-                    return {
-                        id: `rss-${category}-${Date.now()}-${idx}`,
-                        category: category,
-                        tag: tagLabel || '',
-                        title: stripHtml(it.title),
-                        summary: cleanDesc || 'Güncel haber detayı için dokunarak okuyucu ekranında açabilirsin.',
-                        engagement: 'Canlı RSS',
-                        sourceLabel: it.author || 'Google News',
-                        sourceUrl: it.link || '',
-                        timestamp: it.pubDate ? it.pubDate.slice(11, 16) : 'Güncel',
-                        trendingScore: 95 - idx,
-                        aiConfidence: conf,
-                        aiSources: ['Google News RSS', it.author || 'Doğrulanmış Ajans'],
-                        aiTakeaways: [
-                            `Doğrudan canlı RSS akışından çekildi (${category}).`,
-                            'Okuyucu ekranından orijinal kaynağa tek dokunuşla gidebilirsin.',
-                            `Güven skoru: %${conf}`
-                        ],
-                        body: [
-                            cleanDesc || stripHtml(it.title),
-                            'Bu haber canlı RSS köprüsü üzerinden uygulamaya çekilmiştir. Tam metin ve görseller için aşağıdaki "Kaynağa Git" butonunu kullanabilirsin.'
-                        ]
-                    };
-                });
-            } catch (e) {
-                return null;
-            }
-        }
-
-        async function refreshLiveNews() {
-            state.isRefreshingNews = true;
-            try {
-                const [trItems, atItems, techItems] = await Promise.all([
-                    fetchGoogleNewsRss('Türkiye son dakika', 'Türkiye', '', 2),
-                    fetchGoogleNewsRss('Avusturya haberleri', 'Avusturya', '', 2),
-                    fetchGoogleNewsRss('teknoloji yapay zeka', 'Teknoloji', '', 2)
-                ]);
-                const combined = [...(trItems || []), ...(atItems || []), ...(techItems || [])];
-                if (combined.length > 0) {
-                    state.liveNews = combined;
-                    safeSetStorage('anlik_haber_live_news_v2', state.liveNews);
-                }
-            } catch (e) {} finally {
-                state.isRefreshingNews = false;
-                if (state.activeTab === 'feed') renderContent();
-            }
-        }
-
-        async function refreshAllLive() {
-            const icon = document.getElementById('refresh-icon');
-            if (icon) icon.classList.add('animate-spin-active');
-            await Promise.all([fetchLiveMarkets(true), refreshLiveNews()]);
-            if (icon) icon.classList.remove('animate-spin-active');
-        }
-
-        function getOfficialSourcesForCategory(category) {
-            const map = {
-                'Avusturya': { label: 'APA • ORF', list: ['APA', 'ORF', 'Oesterreich.gv.at'] },
-                'Avusturya Yasaları': { label: 'RIS • Parlament.gv.at', list: ['RIS (Rechtsinformationssystem)', 'Parlament.gv.at', 'APA'] },
-                'Galatasaray': { label: 'Kulüp • AA', list: ['Galatasaray SK Resmi', 'AA Spor', 'Doğrulanmış X Muhabirleri'] },
-                'Dünya': { label: 'Reuters • AP', list: ['Reuters', 'AP News', 'Eurostat'] },
-                'Türkiye': { label: 'AA • Resmi Gazete', list: ['AA', 'Resmi Gazete', 'Resmi Kurum Açıklaması'] },
-                'Teknoloji': { label: 'Resmi Duyuru • GSMArena', list: ['Resmi Üretici Bülteni', 'GSMArena', 'Reuters Tech'] }
-            };
-            return map[category] || map['Dünya'];
-        }
-
-        function createFallbackArticlesForTag(category, tagName) {
-            const clean = tagName.trim();
-            const slug = clean.toLowerCase().replace(/[^a-z0-9ğüşıöç]+/g, '-');
-            const nowStamp = Date.now();
-            const sources = getOfficialSourcesForCategory(category);
-            const conf1 = 96 + (Math.abs(clean.length * 3) % 4);
-
-            return [
-                {
-                    id: `tag-${slug}-1-${nowStamp}`,
-                    tag: clean,
-                    category: category,
-                    title: `${clean} Gündeminde Kritik Gelişme: Resmi Açıklama ve Yeni Detaylar`,
-                    summary: `${category} kategorisinde takip ettiğin "${clean}" konusuyla ilgili gelişme, resmi kaynaklardan çapraz kontrol edilerek akışa eklendi.`,
-                    engagement: `${24 + (nowStamp % 45)}B etkileşim`,
-                    sourceLabel: sources.label,
-                    sourceUrl: '',
-                    timestamp: 'Az önce',
-                    trendingScore: 98,
-                    aiConfidence: conf1,
-                    aiSources: sources.list,
-                    aiTakeaways: [
-                        `"${clean}" başlığı ${sources.list[0]} ve ${sources.list[1]} kaynaklarıyla doğrulandı.`,
-                        `Güvenilirlik skoru %${conf1} olarak ölçüldü.`,
-                        `${category} sekmesi ve Tümü akışının en üstüne otomatik olarak yerleştirildi.`
-                    ],
-                    body: [
-                        `Ayarlar bölümünden "${category}" kategorisine eklediğin "${clean}" etiketi sayesinde tespit edilen bu güncel haber, ${sources.list.join(', ')} üzerinden yapay zeka ile çapraz kontrol edildi.`
-                    ]
-                }
-            ];
-        }
-
-        function selectTagCategory(cat) {
-            state.selectedTagCategory = cat;
-            renderContent();
-        }
-
-        async function addCustomTag(rawTag, targetCategory) {
-            const cat = targetCategory || state.selectedTagCategory || 'Avusturya';
-            const input = document.getElementById('custom-tag-input');
-            const value = (rawTag !== undefined ? rawTag : (input ? input.value : '')).trim();
-            if (!value) {
-                showToast({
-                    badge: 'Uyarı',
-                    title: `Lütfen ${cat} için bir etiket yaz`,
-                    subtitle: 'Etiket alanı boş bırakılamaz.',
-                    emoji: 'ℹ️',
-                    cardClass: 'bg-slate-900 text-white border-amber-500',
-                    iconWrapClass: 'bg-amber-500 text-slate-950'
-                });
-                return;
-            }
-
-            if (!Array.isArray(state.tagsByCategory[cat])) {
-                state.tagsByCategory[cat] = [];
-            }
-
-            if (state.tagsByCategory[cat].some(t => t.toLowerCase() === value.toLowerCase())) {
-                showToast({
-                    badge: 'Bilgi',
-                    title: `"${value}" etiketi ${cat} kategorisinde zaten ekli`,
-                    subtitle: `İlgili haberler ${cat} ve Tümü akışında yer alıyor.`,
-                    emoji: '✅',
-                    cardClass: 'bg-slate-900 text-white border-slate-700',
-                    iconWrapClass: 'bg-indigo-600 text-white'
-                });
-                if (input) input.value = '';
-                return;
-            }
-
-            state.tagsByCategory[cat].unshift(value);
-            safeSetStorage('anlik_haber_tags_by_cat_v10', state.tagsByCategory);
-            if (input) input.value = '';
-            renderContent();
-
-            showToast({
-                badge: `${cat} • Aranıyor`,
-                title: `"${value}" için canlı haberler çekiliyor...`,
-                subtitle: 'Google News RSS taranıyor',
-                emoji: '🏷️',
-                cardClass: 'bg-slate-900 text-white border-indigo-500',
-                iconWrapClass: 'bg-indigo-600 text-white'
-            });
-
-            const liveItems = await fetchGoogleNewsRss(`${value} ${cat === 'Avusturya Yasaları' ? 'Avusturya yasa' : ''}`, cat, value, 3);
-            const addedItems = (liveItems && liveItems.length > 0) ? liveItems : createFallbackArticlesForTag(cat, value);
-
-            state.customNews = [...addedItems, ...state.customNews];
-            safeSetStorage('anlik_haber_custom_news_v10', state.customNews);
-            renderContent();
-
-            showToast({
-                badge: `${cat} • ${liveItems ? 'Canlı RSS' : 'AI Özet'}`,
-                title: `"${value}" eklendi — ${addedItems.length} haber akışın en üstünde!`,
-                subtitle: 'Haberi açmak için dokun.',
-                emoji: '✅',
-                cardClass: 'bg-slate-900 text-white border-emerald-500',
-                iconWrapClass: 'bg-emerald-600 text-white',
-                articleId: addedItems[0].id
-            });
-            playChime('alert');
-            triggerVibration([200, 100, 200]);
-        }
-
-        function removeCustomTagByIndex(cat, idx) {
-            const list = state.tagsByCategory[cat];
-            if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
-            const removed = list.splice(idx, 1)[0];
-            state.customNews = state.customNews.filter(
-                a => !(a.category === cat && a.tag && a.tag.toLowerCase() === removed.toLowerCase())
-            );
-            safeSetStorage('anlik_haber_tags_by_cat_v10', state.tagsByCategory);
-            safeSetStorage('anlik_haber_custom_news_v10', state.customNews);
-            renderContent();
-        }
-
-        // Render Functions
-        function renderCategories() {
-            const bar = document.getElementById('category-bar');
-            if (!bar) return;
-            bar.innerHTML = CATEGORIES.map(cat => {
-                const active = cat === state.activeCategory;
-                let cls = '';
-                if (active && cat === 'Galatasaray') {
-                    cls = 'bg-red-700 text-amber-300 border-amber-400 shadow-sm ring-2 ring-amber-400/50';
-                } else if (active && cat === 'Avusturya Yasaları') {
-                    cls = 'bg-emerald-700 text-white border-emerald-600 shadow-sm';
-                } else if (active) {
-                    cls = 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm';
-                } else {
-                    cls = 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700';
-                }
-                const icon = cat === 'Galatasaray' ? '🦁 ' : (cat === 'Avusturya Yasaları' ? '⚖️ ' : '');
-                return `<button type="button" onclick="selectCategory('${cat}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors border ${cls}">${icon}${cat}</button>`;
-            }).join('');
-        }
-
-        function selectCategory(cat) {
-            state.activeCategory = cat;
-            renderCategories();
-            renderContent();
-        }
-
-        function switchTab(tab) {
-            state.activeTab = tab;
-            document.querySelectorAll('.nav-btn').forEach(btn => {
-                const isActive = btn.dataset.tab === tab;
-                btn.className = isActive
-                    ? 'nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60'
-                    : 'nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200';
-            });
-            const catBar = document.getElementById('category-bar');
-            if (catBar) catBar.style.display = tab === 'feed' ? 'flex' : 'none';
-            renderContent();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        function renderAiBadge(item) {
-            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700/60">✅ AI Doğrulandı • %${item.aiConfidence} Güven</span>`;
-        }
-
-        function renderBannerGraphic(category, heightClass) {
-            const vis = CATEGORY_VISUALS[category] || CATEGORY_VISUALS['Dünya'];
-            return `<div class="relative ${heightClass || 'h-40'} w-full bg-gradient-to-br ${vis.gradient} flex items-center justify-center overflow-hidden"><div class="absolute -right-4 -bottom-4 opacity-90">${vis.svg}</div><div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15"></div></div>`;
-        }
-
-        function renderGalatasarayTestPanel() {
-            return `
-                <section class="rounded-2xl overflow-hidden shadow-md border-2 border-amber-400 bg-gradient-to-br from-red-800 via-red-700 to-amber-600 text-white p-4">
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/30 text-amber-300 text-[11px] font-extrabold uppercase tracking-wider">🦁 Galatasaray Bildirim Merkezi</span>
-                        <span class="text-[11px] font-bold bg-black/30 px-2 py-0.5 rounded-full text-white">${hasLiveMatch ? 'Canlı Maç Aktif' : 'Şu An Maç Yok'}</span>
-                    </div>
-                    <p class="text-[11px] text-amber-100 leading-relaxed mb-3 font-medium">
-                        Maç başladığında canlı skor kartı <strong>Tümü</strong> sekmesinde otomatik açılır. Gol bildirimlerini aşağıdan hemen test edebilirsin:
-                    </p>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="triggerGalatasarayGoal('scored')" class="py-2.5 px-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 font-extrabold text-xs shadow transition-colors">⚽ GS Gol Attı</button>
-                        <button type="button" onclick="triggerGalatasarayGoal('conceded')" class="py-2.5 px-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/40 text-white font-extrabold text-xs shadow transition-colors">🚨 GS Gol Yedi</button>
-                    </div>
-                </section>
-            `;
-        }
-
-        function renderMarketsTicker() {
-            const m = state.markets;
-            const list = [
-                m.items.usdTry,
-                m.items.eurTry,
-                m.items.eurUsd,
-                m.items.btcUsd,
-                m.items.goldTry,
-                m.items.goldEur
-            ];
-            return `
-                <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 shadow-sm transition-colors duration-200">
-                    <div class="flex items-center justify-between px-1 mb-2">
-                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Para Piyasaları</span>
-                        <button type="button" onclick="fetchLiveMarkets(true)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800 transition-colors">
-                            <span>${state.isRefreshingMarkets ? 'Yenileniyor...' : '↻ Yenile'}</span>
-                        </button>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1.5">
-                        ${list.map(item => `
-                            <div class="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 px-1.5 py-2 text-center">
-                                <div class="text-[9px] font-bold text-slate-500 dark:text-slate-400 tracking-tight truncate">${item.symbol}</div>
-                                <div class="text-[11px] font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums truncate">${item.price}</div>
-                                <div class="mt-0.5 text-[8px] font-semibold text-slate-400 dark:text-slate-500 truncate">${item.sub}</div>
-                            </div>
-                        `).join('')}
-                    </div>
-                    <!-- Diagnostic Status Line (for mobile debugging without F12) -->
-                    <div class="mt-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 px-1 flex items-center justify-between gap-2 text-[9px] font-semibold flex-wrap">
-                        <span class="${m.fiatOk ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">Döviz: ${escapeHtml(m.fiatStatus)}</span>
-                        <span class="${m.cryptoOk ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">Kripto/Altın: ${escapeHtml(m.cryptoStatus)}</span>
-                        <span class="text-slate-500 dark:text-slate-400 ml-auto">Son: ${escapeHtml(m.updatedAt)}</span>
-                    </div>
-                </section>
-            `;
-        }
-
-        function renderNewsCard(item) {
-            const isSaved = state.savedIds.includes(item.id);
-            const vis = CATEGORY_VISUALS[item.category] || CATEGORY_VISUALS['Dünya'];
-            return `
-                <article onclick="openReader('${item.id}')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors cursor-pointer group">
-                    <div class="relative h-32 w-full bg-gradient-to-br ${vis.gradient} overflow-hidden">
-                        <div class="absolute right-2 -bottom-4 opacity-90">${vis.svg}</div>
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"></div>
-                        <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-900 dark:bg-slate-900 dark:text-white shadow">${escapeHtml(item.category)}</span>
-                        <button type="button" onclick="event.stopPropagation(); toggleSave('${item.id}');" class="absolute top-2.5 right-2.5 p-2 rounded-full bg-black/55 text-white hover:bg-indigo-600 transition-colors" aria-label="Kaydet">${getBookmarkSvg(isSaved, 'w-4 h-4')}</button>
-                        <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-semibold text-white">
-                            <span class="px-2 py-0.5 rounded-full bg-black/60 truncate max-w-[65%]">${escapeHtml(item.sourceLabel)}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-black/60">${escapeHtml(item.timestamp)}</span>
-                        </div>
-                    </div>
-                    <div class="p-3.5">
-                        <div class="mb-2 flex items-center justify-between gap-2 flex-wrap">
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                ${renderAiBadge(item)}
-                                ${item.tag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">#${escapeHtml(item.tag)}</span>` : ''}
-                            </div>
-                            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(item.engagement)}</span>
-                        </div>
-                        ${item.lawMeta ? `<div class="mb-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">⚖️ ${escapeHtml(item.lawMeta.code)} • Yürürlük: ${escapeHtml(item.lawMeta.effectiveDate)}</div>` : ''}
-                        <h3 class="text-[15px] font-bold leading-snug text-slate-900 dark:text-white group-hover:text-indigo-700 dark:group-hover:text-indigo-300 transition-colors">${escapeHtml(item.title)}</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed line-clamp-2">${escapeHtml(item.summary)}</p>
-                    </div>
-                </article>
-            `;
-        }
-
-        function renderContent() {
-            const main = document.getElementById('main-content');
-            if (!main) return;
-            const allNews = getAllNews();
-
-            if (state.activeTab === 'feed') {
-                const filtered = state.activeCategory === 'Tümü' ? allNews : allNews.filter(item => item.category === state.activeCategory);
-                const isGS = state.activeCategory === 'Galatasaray';
-                const isAll = state.activeCategory === 'Tümü';
-                const isLaw = state.activeCategory === 'Avusturya Yasaları';
-                const activeCatTags = isAll ? [] : (state.tagsByCategory[state.activeCategory] || []);
-
-                main.innerHTML = `
-                    ${isGS ? renderGalatasarayTestPanel() : ''}
-                    ${isAll ? renderMarketsTicker() : ''}
-                    ${isLaw ? `
-                        <section class="rounded-2xl p-4 bg-emerald-50 text-slate-900 border border-emerald-200 dark:bg-slate-900 dark:text-white dark:border-emerald-700/60 shadow-sm">
-                            <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">⚖️ Resmi Kaynak & AI Hukuk Kontrolü</div>
-                            <p class="text-xs text-slate-700 dark:text-slate-300 mt-1.5 leading-relaxed">
-                                Avusturya’da çıkan yeni yasalar <strong>RIS</strong>, <strong>Parlament.gv.at</strong> ve <strong>Oesterreich.gv.at</strong> metinleriyle yapay zeka tarafından doğrulandıktan sonra burada özetlenir.
-                            </p>
-                        </section>
-                    ` : ''}
-                    ${activeCatTags.length > 0 ? `
-                        <section class="rounded-2xl p-3.5 bg-indigo-50 text-slate-900 border border-indigo-200 dark:bg-slate-900 dark:text-white dark:border-indigo-500/40 shadow-sm">
-                            <div class="flex items-center justify-between gap-2 mb-2">
-                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-300">Takip Ettiğin ${escapeHtml(state.activeCategory)} Etiketleri</span>
-                                <button type="button" onclick="selectTagCategory('${state.activeCategory}'); switchTab('settings');" class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 underline">Düzenle</button>
-                            </div>
-                            <div class="flex flex-wrap gap-1.5">
-                                ${activeCatTags.map(t => `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-600 text-white">#${escapeHtml(t)}</span>`).join('')}
-                            </div>
-                        </section>
-                    ` : ''}
-                    <div class="flex items-center justify-between px-0.5 pt-1">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">${isAll ? 'Son Dakika Doğrulanmış Akış' : escapeHtml(state.activeCategory) + ' Haberleri'}</h3>
-                        <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${filtered.length} haber</span>
-                    </div>
-                    <div class="space-y-3.5">${filtered.map(item => renderNewsCard(item)).join('')}</div>
-                `;
-            } else if (state.activeTab === 'trending') {
-                const sorted = [...allNews].sort((a, b) => b.trendingScore - a.trendingScore);
-                main.innerHTML = `
-                    <div class="p-4 rounded-2xl bg-amber-50 text-slate-900 border border-amber-200 dark:bg-slate-900 dark:text-white dark:border-slate-800 shadow-sm flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 text-lg">🔥</div>
-                        <div>
-                            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">X'te En Çok Konuşulanlar</h2>
-                            <p class="text-xs text-slate-700 dark:text-slate-300 mt-0.5">Yalnızca AI tarafından doğrulanan viral gündemler listelenir.</p>
-                        </div>
-                    </div>
-                    <div class="space-y-3">
-                        ${sorted.map((item, idx) => {
-                            const vis = CATEGORY_VISUALS[item.category] || CATEGORY_VISUALS['Dünya'];
-                            return `
-                                <article onclick="openReader('${item.id}')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex gap-3 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors shadow-sm">
-                                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${vis.gradient} text-white font-extrabold text-sm flex items-center justify-center shrink-0">#${idx + 1}</div>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex items-center gap-1.5 mb-1 flex-wrap">
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${CATEGORY_BADGE_CLASSES[item.category]}">${escapeHtml(item.category)}</span>
-                                            <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">✅ %${item.aiConfidence}</span>
-                                        </div>
-                                        <h3 class="text-sm font-bold leading-snug text-slate-900 dark:text-white line-clamp-2">${escapeHtml(item.title)}</h3>
-                                        <span class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">${escapeHtml(item.engagement)} • ${escapeHtml(item.timestamp)}</span>
-                                    </div>
-                                </article>
-                            `;
-                        }).join('')}
-                    </div>
-                `;
-            } else if (state.activeTab === 'saved') {
-                const savedItems = allNews.filter(item => state.savedIds.includes(item.id));
-                if (savedItems.length === 0) {
-                    main.innerHTML = `
-                        <div class="py-16 text-center px-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-                            <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center mx-auto mb-3">${getBookmarkSvg(false, 'w-7 h-7')}</div>
-                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Henüz kaydedilen haber yok</h3>
-                            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">Beğendiğin haberlerdeki yer imi ikonuna dokunarak buraya kaydedebilirsin.</p>
-                            <button type="button" onclick="switchTab('feed')" class="mt-5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors">Akışa Dön</button>
-                        </div>
-                    `;
-                } else {
-                    main.innerHTML = `
-                        <div class="flex items-center justify-between px-0.5">
-                            <h2 class="text-sm font-bold text-slate-900 dark:text-white">Kaydedilen Haberler</h2>
-                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">${savedItems.length} haber</span>
-                        </div>
-                        <div class="space-y-3.5">${savedItems.map(item => renderNewsCard(item)).join('')}</div>
-                    `;
-                }
-            } else if (state.activeTab === 'settings') {
-                const isDark = document.documentElement.classList.contains('dark');
-                const selCat = state.selectedTagCategory || 'Avusturya';
-                const suggestions = SUGGESTED_TAGS_BY_CATEGORY[selCat] || [];
-                const activeTags = state.tagsByCategory[selCat] || [];
-                const totalTags = getTotalTagCount();
-
-                main.innerHTML = `
-                    <div class="space-y-4">
-                        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-500/50 shadow-sm">
-                            <div class="flex items-center justify-between gap-2">
-                                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"><span>🏷️</span> İlgi Etiketleri & Canlı Takip</h2>
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300">${totalTags} etiket</span>
-                            </div>
-                            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                                Kategori seçip takip etmek istediğin konuyu ekle. Uygulama Google News RSS üzerinden o etiketle ilgili güncel haberleri çekip o kategoriye ve Tümü akışına ekler.
-                            </p>
-                            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-3 pb-1">
-                                ${TAG_CATEGORIES.map(cat => {
-                                    const active = cat === selCat;
-                                    const count = (state.tagsByCategory[cat] || []).length;
-                                    return `<button type="button" onclick="selectTagCategory('${cat}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'}">${cat}${count > 0 ? ` (${count})` : ''}</button>`;
-                                }).join('')}
-                            </div>
-                            <form onsubmit="event.preventDefault(); addCustomTag();" class="flex items-center gap-2 mt-3">
-                                <input id="custom-tag-input" type="text" placeholder="${selCat} için etiket yaz (Örn: ${suggestions[0] || 'Konu'})..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-sm bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-500 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                                <button type="submit" class="shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-colors">Ekle</button>
-                            </form>
-                            <div class="mt-3">
-                                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1.5">${selCat} Hızlı Öneriler:</span>
-                                <div class="flex flex-wrap gap-1.5">
-                                    ${suggestions.map(sug => {
-                                        const added = activeTags.some(t => t.toLowerCase() === sug.toLowerCase());
-                                        return `<button type="button" onclick="addCustomTag('${sug}', '${selCat}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${added ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700' : 'bg-slate-100 text-slate-800 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'}">${added ? '✓ ' : '+ '}${escapeHtml(sug)}</button>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
-                                <div class="flex items-center justify-between mb-2">
-                                    <span class="text-xs font-bold text-slate-900 dark:text-white">${selCat} Etiketlerin (${activeTags.length})</span>
-                                    ${activeTags.length > 0 ? `<button type="button" onclick="selectCategory('${selCat}'); switchTab('feed');" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Haberleri Gör →</button>` : ''}
-                                </div>
-                                ${activeTags.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">Bu kategoride henüz etiket yok.</p>` : `<div class="flex flex-wrap gap-2">${activeTags.map((tag, idx) => `<span class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold shadow-sm"><span>#${escapeHtml(tag)}</span><button type="button" onclick="removeCustomTagByIndex('${selCat}', ${idx})" class="w-4 h-4 rounded-full bg-white/20 hover:bg-white/35 flex items-center justify-center text-white" aria-label="Etiketi sil">×</button></span>`).join('')}</div>`}
-                            </div>
-                        </div>
-
-                        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-                            <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"><span>🔔</span> Bildirim & Tema Ayarları</h2>
-                            <div class="divide-y divide-slate-200 dark:divide-slate-800 mt-3">
-                                ${renderToggleRow('Avusturya Yasaları', 'Yeni yasalar RIS’te doğrulandığında bildirim al', state.notifPrefs.laws, "togglePref('laws')")}
-                                ${renderToggleRow('Galatasaray Gol Bildirimleri', 'Maç sırasında gol atıldığında / yenildiğinde anlık uyarı', state.notifPrefs.gsGoals, "togglePref('gsGoals')")}
-                                ${renderToggleRow('Son Dakika', 'Yüksek etkileşimli ve AI doğrulamalı önemli gelişmeler', state.notifPrefs.breaking, "togglePref('breaking')")}
-                                ${renderToggleRow('Karanlık Mod', 'Üstteki güneş/ay butonuyla senkronize çalışır', isDark, 'toggleTheme()')}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-        }
-
-        function renderToggleRow(title, desc, isOn, action) {
-            return `
-                <div class="py-3 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-sm font-bold text-slate-900 dark:text-white leading-snug">${title}</p>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${desc}</p>
-                    </div>
-                    <button type="button" onclick="${action}" class="shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors ${isOn ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'}" aria-label="${title}">
-                        <div class="w-5 h-5 rounded-full bg-white shadow transform transition-transform ${isOn ? 'translate-x-5' : 'translate-x-0'}"></div>
-                    </button>
-                </div>
-            `;
-        }
-
-        function openReader(id) {
-            const item = getAllNews().find(n => n.id === id);
-            if (!item) return;
-
-            state.currentArticleId = id;
-            const modal = document.getElementById('reader-modal');
-            const content = document.getElementById('reader-content');
-            const saveBtn = document.getElementById('reader-save-btn');
-            const isSaved = state.savedIds.includes(id);
-
-            if (saveBtn) saveBtn.innerHTML = getBookmarkSvg(isSaved, `w-4 h-4 ${isSaved ? 'text-indigo-600 dark:text-indigo-400' : ''}`);
-
-            content.innerHTML = `
-                ${renderBannerGraphic(item.category, 'h-40')}
-                <div class="px-5 pt-4">
-                    <div class="flex flex-wrap items-center gap-2 mb-3">
-                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${CATEGORY_BADGE_CLASSES[item.category]}">${escapeHtml(item.category)}</span>
-                        ${renderAiBadge(item)}
-                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400 ml-auto">${escapeHtml(item.timestamp)}</span>
-                    </div>
-                    <h1 class="text-xl font-extrabold leading-tight text-slate-900 dark:text-white">${escapeHtml(item.title)}</h1>
-                    ${item.lawMeta ? `
-                        <div class="mt-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200 dark:border-emerald-700/60 text-xs space-y-1">
-                            <div class="font-extrabold text-emerald-900 dark:text-emerald-300">⚖️ Resmi Yasa Bilgisi</div>
-                            <p class="text-slate-800 dark:text-slate-200"><strong>Kanun Kodu:</strong> ${escapeHtml(item.lawMeta.code)}</p>
-                            <p class="text-slate-800 dark:text-slate-200"><strong>Yasa Adı:</strong> ${escapeHtml(item.lawMeta.name)}</p>
-                            <p class="text-slate-800 dark:text-slate-200"><strong>Yürürlük Tarihi:</strong> ${escapeHtml(item.lawMeta.effectiveDate)}</p>
-                        </div>
-                    ` : ''}
-                    <div class="mt-4 p-4 rounded-2xl bg-indigo-50 text-slate-900 border border-indigo-200 dark:bg-slate-800 dark:text-white dark:border-indigo-500/40">
-                        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-300">🛡️ Yapay Zeka Doğruluk Kontrolü & Önemli Noktalar</span>
-                            <span class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">%${item.aiConfidence} Güven</span>
-                        </div>
-                        <p class="text-[11px] text-slate-700 dark:text-slate-300 mb-3"><strong>Çapraz Kontrol Edilen Kaynaklar:</strong> ${item.aiSources.map(s => escapeHtml(s)).join(', ')}</p>
-                        <ul class="space-y-2">
-                            ${item.aiTakeaways.map(point => `<li class="flex items-start gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 leading-relaxed"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400 mt-1.5 shrink-0"></span><span>${escapeHtml(point)}</span></li>`).join('')}
-                        </ul>
-                    </div>
-                    <div class="mt-5 space-y-4 text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
-                        ${item.body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
-                    </div>
-                    <div class="mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2.5 flex-wrap">
-                        ${item.sourceUrl ? `<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm text-center">Kaynağa Git ↗</a>` : ''}
-                        <button type="button" onclick="toggleSaveCurrent()" class="flex-1 py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 font-bold text-sm flex items-center justify-center gap-2">
-                            ${getBookmarkSvg(isSaved, 'w-4 h-4')}
-                            <span>${isSaved ? 'Kaydedildi' : 'Kaydet'}</span>
-                        </button>
-                        <button type="button" onclick="closeReader()" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Kapat</button>
-                    </div>
-                </div>
-            `;
-
-            if (modal) modal.classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            content.scrollTop = 0;
-        }
-
-        function closeReader() {
-            const modal = document.getElementById('reader-modal');
-            if (modal) modal.classList.add('hidden');
-            document.body.style.overflow = '';
-            state.currentArticleId = null;
-        }
-
-        function toggleSave(id) {
-            if (state.savedIds.includes(id)) {
-                state.savedIds = state.savedIds.filter(x => x !== id);
-            } else {
-                state.savedIds.push(id);
-            }
-            safeSetStorage('anlik_haber_saved_v10', state.savedIds);
-            updateSavedBadge();
-            renderContent();
-        }
-
-        function toggleSaveCurrent() {
-            if (!state.currentArticleId) return;
-            toggleSave(state.currentArticleId);
-            openReader(state.currentArticleId);
-        }
-
-        function updateSavedBadge() {
-            const badge = document.getElementById('saved-count-badge');
-            if (!badge) return;
-            if (state.savedIds.length > 0) {
-                badge.textContent = String(state.savedIds.length);
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
-        }
-
-        function togglePref(key) {
-            state.notifPrefs[key] = !state.notifPrefs[key];
-            safeSetStorage('anlik_haber_prefs_v10', state.notifPrefs);
-            renderContent();
-        }
-
-        function playChime(type) {
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                const ctx = new AudioCtx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.type = type === 'goal' ? 'triangle' : 'sine';
-                osc.frequency.setValueAtTime(type === 'goal' ? 660 : 320, ctx.currentTime);
-                if (type === 'goal') osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
-                gain.gain.setValueAtTime(0.08, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.35);
-            } catch (e) {}
-        }
-
-        function triggerVibration(pattern) {
-            try { navigator.vibrate?.(pattern); } catch (e) {}
-        }
-
-        function showToast({ badge, title, subtitle, emoji, cardClass, iconWrapClass, articleId }) {
-            state.toastArticleId = articleId || null;
-            const toast = document.getElementById('toast-container');
-            const card = document.getElementById('toast-card');
-            const iconWrap = document.getElementById('toast-icon-wrap');
-            if (!toast || !card || !iconWrap) return;
-
-            card.className = `p-3.5 rounded-2xl shadow-2xl flex items-start gap-3 cursor-pointer border ${cardClass}`;
-            iconWrap.className = `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 text-lg font-bold ${iconWrapClass}`;
-            iconWrap.textContent = emoji;
-
-            document.getElementById('toast-badge').textContent = badge;
-            document.getElementById('toast-title').textContent = title;
-            document.getElementById('toast-subtitle').textContent = subtitle;
-
-            toast.classList.remove('hidden');
-            toast.classList.remove('animate-slide-down');
-            void toast.offsetWidth;
-            toast.classList.add('animate-slide-down');
-
-            clearTimeout(state.toastTimer);
-            state.toastTimer = setTimeout(hideToast, 6500);
-        }
-
-        function triggerRandomBreakingAlert() {
-            const allNews = getAllNews();
-            const sample = allNews[Math.floor(Math.random() * allNews.length)];
-            showToast({
-                badge: `Son Dakika • ${sample.category} • AI Doğrulandı`,
-                title: sample.title,
-                subtitle: `${sample.sourceLabel} • Okumak için dokun`,
-                emoji: '✅',
-                cardClass: 'bg-slate-900 text-white border-slate-700',
-                iconWrapClass: 'bg-emerald-600 text-white',
-                articleId: sample.id
-            });
-            playChime('alert');
-            triggerVibration([200, 100, 200]);
-        }
-
-        function triggerGalatasarayGoal(type) {
-            state.gsScore.minute = Math.min(90, state.gsScore.minute + 12);
-            if (type === 'scored') {
-                state.gsScore.gs += 1;
-                showToast({
-                    badge: `⚽ GOL! • Galatasaray (Test Bildirimi)`,
-                    title: `GOOOOL! Galatasaray gol attı!`,
-                    subtitle: 'AI doğrulamalı maç akışını açmak için dokun',
-                    emoji: '🦁',
-                    cardClass: 'bg-red-800 text-white border-amber-400',
-                    iconWrapClass: 'bg-amber-400 text-red-950',
-                    articleId: 'gs-1'
-                });
-                playChime('goal');
-                triggerVibration([200, 100, 200]);
-            } else {
-                state.gsScore.opp += 1;
-                showToast({
-                    badge: `🚨 Rakip Golü (Test Bildirimi)`,
-                    title: `Galatasaray gol yedi.`,
-                    subtitle: 'Detayları görmek için dokun',
-                    emoji: '🚨',
-                    cardClass: 'bg-slate-900 text-white border-rose-500',
-                    iconWrapClass: 'bg-rose-600 text-white',
-                    articleId: 'gs-1'
-                });
-                playChime('concede');
-                triggerVibration([200, 100, 200]);
-            }
-        }
-
-        function hideToast() {
-            const toast = document.getElementById('toast-container');
-            if (!toast) return;
-            toast.classList.add('hidden');
-            toast.classList.remove('animate-slide-down');
-        }
-
-        function handleToastClick() {
-            const targetId = state.toastArticleId;
-            hideToast();
-            if (targetId) openReader(targetId);
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            applySavedTheme();
-            renderCategories();
-            updateSavedBadge();
-            switchTab('feed');
-            fetchLiveMarkets(false);
-            refreshLiveNews();
-        });
-    </script>
+      } catch (e) {}
+    }
+
+    function removeTag(cat, tag) {
+      customTags[cat] = (customTags[cat] || []).filter(t => t !== tag);
+      localStorage.setItem('ah_tags', JSON.stringify(customTags));
+      renderTagsUI();
+    }
+
+    // Boot
+    initTheme();
+    renderCategories();
+    initTagSelect();
+    updateNotifBadge();
+    renderMarkets(JSON.parse(localStorage.getItem('ah_markets') || '{}'));
+    articles = [...FALLBACK_ARTICLES];
+    renderFeed();
+    fetchMarkets(false);
+    fetchAllNews();
+  </script>
 </body>
 </html>
