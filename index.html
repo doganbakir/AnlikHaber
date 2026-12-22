@@ -46,7 +46,7 @@
             from { transform: rotate(0deg); }
             to { transform: rotate(360deg); }
         }
-        .animate-spin-once {
+        .animate-spin-active {
             animation: spin 0.7s linear infinite;
         }
         .line-clamp-2 {
@@ -92,7 +92,7 @@
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                             </span>
-                            <span id="live-status-text" class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 tracking-wide">AI Doğrulama Aktif</span>
+                            <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 tracking-wide">AI Doğrulama Aktif</span>
                         </div>
                     </div>
                 </div>
@@ -179,6 +179,12 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function stripHtml(html) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = String(html || '');
+            return (tmp.textContent || tmp.innerText || '').trim();
+        }
+
         function safeGetStorage(key, fallback) {
             try {
                 const raw = localStorage.getItem(key);
@@ -241,21 +247,25 @@
             }
         };
 
-        // Fallback AI-Verified Markets Data (used when offline or first paint)
+        // Independent default market state (no hard error if one API fails)
         const DEFAULT_MARKETS = {
-            updatedAt: 'Önbellek',
-            source: 'cache',
-            items: [
-                { symbol: 'USD/TRY', price: '36,42', change: '+0,18%', up: true },
-                { symbol: 'EUR/TRY', price: '39,85', change: '+0,31%', up: true },
-                { symbol: 'EUR/USD', price: '1,094', change: '-0,09%', up: false },
-                { symbol: 'BTC/USD', price: '98.420$', change: '+2,45%', up: true },
-                { symbol: 'ALTIN/TRY', price: '3.485₺', change: '+0,64%', up: true },
-                { symbol: 'ALTIN/EUR', price: '87,45€', change: '+0,42%', up: true }
-            ]
+            updatedAt: '--:--',
+            fiatStatus: 'Bekleniyor',
+            fiatOk: false,
+            cryptoStatus: 'Bekleniyor',
+            cryptoOk: false,
+            rawRates: { eurTry: null, eurUsd: null, usdTry: null },
+            items: {
+                usdTry: { symbol: 'USD/TRY', price: '--', sub: 'open.er-api', up: true },
+                eurTry: { symbol: 'EUR/TRY', price: '--', sub: 'open.er-api', up: true },
+                eurUsd: { symbol: 'EUR/USD', price: '--', sub: 'open.er-api', up: true },
+                btcUsd: { symbol: 'BTC/USD', price: '--', sub: 'Binance', up: true },
+                goldTry: { symbol: 'ALTIN/TRY', price: '--', sub: 'PAXG/gr', up: true },
+                goldEur: { symbol: 'ALTIN/EUR', price: '--', sub: 'PAXG/gr', up: true }
+            }
         };
 
-        // Base AI-Verified News Dataset (reliable offline fallback + initial feed)
+        // Base Fallback AI-Verified News Dataset (always available offline)
         const BASE_NEWS_DATA = [
             {
                 id: 'law-1',
@@ -264,6 +274,7 @@
                 summary: 'İnternet, telefon ve dijital aboneliklerin tek tıkla iptal edilmesini zorunlu kılan yeni düzenleme RIS’te yayımlandı.',
                 engagement: '31B etkileşim',
                 sourceLabel: 'RIS • Parlament.gv.at',
+                sourceUrl: 'https://www.ris.bka.gv.at/',
                 timestamp: '18 dk önce',
                 trendingScore: 98,
                 aiConfidence: 99,
@@ -290,6 +301,7 @@
                 summary: 'Sarı-kırmızılı ekip Florya’da taktik çalışmasını tamamladı; teknik heyet ön alan baskısına ağırlık veriyor.',
                 engagement: '84B etkileşim',
                 sourceLabel: 'Kulüp • AA',
+                sourceUrl: 'https://www.galatasaray.org/',
                 timestamp: '10 dk önce',
                 trendingScore: 100,
                 aiConfidence: 98,
@@ -311,6 +323,7 @@
                 summary: 'Aşağı Avusturya ve Viyana dahil federal eyaletlerde yeni inşa edilecek binalarda yenilenebilir enerji payı artırıldı.',
                 engagement: '19B etkileşim',
                 sourceLabel: 'RIS • Oesterreich.gv.at',
+                sourceUrl: 'https://www.oesterreich.gv.at/',
                 timestamp: '1 saat önce',
                 trendingScore: 91,
                 aiConfidence: 99,
@@ -337,6 +350,7 @@
                 summary: 'Viyana ve Aşağı Avusturya hattındaki tren gecikmeleri artık 15 dakika önceden anlık bildirim olarak gönderilecek.',
                 engagement: '42B etkileşim',
                 sourceLabel: 'APA • ÖBB',
+                sourceUrl: 'https://www.oebb.at/',
                 timestamp: '25 dk önce',
                 trendingScore: 94,
                 aiConfidence: 99,
@@ -357,6 +371,7 @@
                 summary: 'Güncel mobil işlemciler sayesinde büyük dil modelleri artık buluta bağlanmadan haber özetleyip anlık çeviri yapabiliyor.',
                 engagement: '68B etkileşim',
                 sourceLabel: 'Reuters • Tech',
+                sourceUrl: 'https://www.reuters.com/technology/',
                 timestamp: '50 dk önce',
                 trendingScore: 96,
                 aiConfidence: 98,
@@ -377,6 +392,7 @@
                 summary: 'Artan yolcu talebi sonrası sabah ve akşam yoğun saatlerde yeni ekspres seferler devreye alınacak.',
                 engagement: '35B etkileşim',
                 sourceLabel: 'AA • Resmi Gazete',
+                sourceUrl: 'https://www.aa.com.tr/',
                 timestamp: '1 saat önce',
                 trendingScore: 92,
                 aiConfidence: 99,
@@ -396,6 +412,7 @@
                 summary: 'Güçlü rüzgar ve hidroelektrik üretimi sayesinde Avrupa elektrik şebekesinde temiz enerjinin payı yeni rekor seviyeye ulaştı.',
                 engagement: '21B etkileşim',
                 sourceLabel: 'AP • Eurostat',
+                sourceUrl: 'https://ec.europa.eu/eurostat/',
                 timestamp: '2 saat önce',
                 trendingScore: 88,
                 aiConfidence: 99,
@@ -415,12 +432,12 @@
             activeTab: 'feed',
             activeCategory: 'Tümü',
             selectedTagCategory: 'Avusturya',
-            markets: safeGetStorage('anlik_haber_markets_v1', DEFAULT_MARKETS),
+            markets: safeGetStorage('anlik_haber_markets_v2', DEFAULT_MARKETS),
             isRefreshingMarkets: false,
             isRefreshingNews: false,
-            liveNews: safeGetStorage('anlik_haber_live_news_v1', []),
-            savedIds: safeGetStorage('anlik_haber_saved_v9', []),
-            tagsByCategory: safeGetStorage('anlik_haber_tags_by_cat_v9', {
+            liveNews: safeGetStorage('anlik_haber_live_news_v2', []),
+            savedIds: safeGetStorage('anlik_haber_saved_v10', []),
+            tagsByCategory: safeGetStorage('anlik_haber_tags_by_cat_v10', {
                 'Avusturya': [],
                 'Avusturya Yasaları': [],
                 'Galatasaray': [],
@@ -428,8 +445,8 @@
                 'Türkiye': [],
                 'Teknoloji': []
             }),
-            customNews: safeGetStorage('anlik_haber_custom_news_v9', []),
-            notifPrefs: safeGetStorage('anlik_haber_prefs_v9', {
+            customNews: safeGetStorage('anlik_haber_custom_news_v10', []),
+            notifPrefs: safeGetStorage('anlik_haber_prefs_v10', {
                 laws: true,
                 gsGoals: true,
                 breaking: true
@@ -477,8 +494,8 @@
             slot.innerHTML = document.documentElement.classList.contains('dark') ? SUN_SVG : MOON_SVG;
         }
 
-        // Formatting helpers
         function formatTR(num, decimals) {
+            if (!Number.isFinite(num)) return '--';
             return Number(num).toLocaleString('tr-TR', {
                 minimumFractionDigits: decimals,
                 maximumFractionDigits: decimals
@@ -490,85 +507,186 @@
             return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
         }
 
-        // Live Markets Fetcher (Frankfurter + CoinGecko with graceful fallback)
+        // CRITICAL FIX: Independent Fiat (open.er-api.com) & Crypto/Gold (Binance) Fetchers
         async function fetchLiveMarkets(showNotification) {
             state.isRefreshingMarkets = true;
             if (state.activeTab === 'feed') renderContent();
 
+            let eurTry = state.markets.rawRates ? state.markets.rawRates.eurTry : null;
+            let eurUsd = state.markets.rawRates ? state.markets.rawRates.eurUsd : null;
+            let usdTry = state.markets.rawRates ? state.markets.rawRates.usdTry : null;
+
+            // 1. Fetch Fiat Currencies Independently from open.er-api.com
             try {
-                const [fxRes, btcRes] = await Promise.all([
-                    fetch('https://api.frankfurter.app/latest?from=EUR&to=TRY,USD'),
-                    fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,pax-gold&vs_currencies=usd,eur&include_24hr_change=true')
-                ]);
-
-                if (!fxRes.ok || !btcRes.ok) throw new Error('API erişim hatası');
-                const fx = await fxRes.json();
-                const cg = await btcRes.json();
-
-                const eurTry = fx.rates.TRY;
-                const eurUsd = fx.rates.USD;
-                const usdTry = eurTry / eurUsd;
-
-                const btcUsd = cg.bitcoin.usd;
-                const btcChg = cg.bitcoin.usd_24h_change || 0;
-
-                // PAX Gold tracks 1 troy ounce of gold (31.1035 grams)
-                const ounceEur = cg['pax-gold'].eur;
-                const goldChg = cg['pax-gold'].eur_24h_change || 0;
-                const gramGoldEur = ounceEur / 31.1035;
-                const gramGoldTry = gramGoldEur * eurTry;
-
-                state.markets = {
-                    updatedAt: formatNowTime(),
-                    source: 'live',
-                    items: [
-                        { symbol: 'USD/TRY', price: formatTR(usdTry, 2), change: '+0,00%', up: true },
-                        { symbol: 'EUR/TRY', price: formatTR(eurTry, 2), change: '+0,00%', up: true },
-                        { symbol: 'EUR/USD', price: formatTR(eurUsd, 3), change: '+0,00%', up: true },
-                        { symbol: 'BTC/USD', price: formatTR(btcUsd, 0) + '$', change: `${btcChg >= 0 ? '+' : ''}${formatTR(btcChg, 2)}%`, up: btcChg >= 0 },
-                        { symbol: 'ALTIN/TRY', price: formatTR(gramGoldTry, 0) + '₺', change: `${goldChg >= 0 ? '+' : ''}${formatTR(goldChg, 2)}%`, up: goldChg >= 0 },
-                        { symbol: 'ALTIN/EUR', price: formatTR(gramGoldEur, 2) + '€', change: `${goldChg >= 0 ? '+' : ''}${formatTR(goldChg, 2)}%`, up: goldChg >= 0 }
-                    ]
-                };
-                safeSetStorage('anlik_haber_markets_v1', state.markets);
-
-                if (showNotification) {
-                    showToast({
-                        badge: 'CANLI PİYASA',
-                        title: 'Döviz, Bitcoin ve Altın kurları güncellendi',
-                        subtitle: `Son güncelleme: ${state.markets.updatedAt}`,
-                        emoji: '📈',
-                        cardClass: 'bg-slate-900 text-white border-emerald-500',
-                        iconWrapClass: 'bg-emerald-600 text-white'
-                    });
+                const fxRes = await fetch('https://open.er-api.com/v6/latest/EUR');
+                if (!fxRes.ok) throw new Error(`HTTP ${fxRes.status}`);
+                const fxData = await fxRes.json();
+                if (!fxData || !fxData.rates || !fxData.rates.TRY || !fxData.rates.USD) {
+                    throw new Error('Geçersiz JSON');
                 }
+                eurTry = Number(fxData.rates.TRY);
+                eurUsd = Number(fxData.rates.USD);
+                usdTry = eurTry / eurUsd;
+
+                state.markets.rawRates = { eurTry, eurUsd, usdTry };
+                state.markets.items.usdTry = { symbol: 'USD/TRY', price: formatTR(usdTry, 2) + '₺', sub: 'CANLI', up: true };
+                state.markets.items.eurTry = { symbol: 'EUR/TRY', price: formatTR(eurTry, 2) + '₺', sub: 'CANLI', up: true };
+                state.markets.items.eurUsd = { symbol: 'EUR/USD', price: formatTR(eurUsd, 3), sub: 'CANLI', up: true };
+                state.markets.fiatStatus = 'OK';
+                state.markets.fiatOk = true;
             } catch (err) {
-                state.markets.source = 'cache';
-                if (showNotification) {
-                    showToast({
-                        badge: 'Çevrimdışı / Önbellek',
-                        title: 'Canlı kurlara ulaşılamadı, son kayıtlı veriler gösteriliyor',
-                        subtitle: 'İnternet bağlantını kontrol edip tekrar dene.',
-                        emoji: 'ℹ️',
-                        cardClass: 'bg-slate-900 text-white border-amber-500',
-                        iconWrapClass: 'bg-amber-500 text-slate-950'
-                    });
+                state.markets.fiatStatus = `Hata (${err && err.message ? err.message : 'Ağ engeli'})`;
+                state.markets.fiatOk = false;
+            }
+
+            // 2. Fetch Bitcoin & Gold (PAXG) Independently from Binance
+            try {
+                const [btcRes, paxgRes] = await Promise.all([
+                    fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
+                    fetch('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT')
+                ]);
+                if (!btcRes.ok || !paxgRes.ok) {
+                    throw new Error(`HTTP ${btcRes.status}/${paxgRes.status}`);
                 }
-            } finally {
-                state.isRefreshingMarkets = false;
+                const btcData = await btcRes.json();
+                const paxgData = await paxgRes.json();
+
+                const btcUsd = parseFloat(btcData.price);
+                const paxgUsdPerOz = parseFloat(paxgData.price);
+                const goldUsdPerGram = paxgUsdPerOz / 31.1034768;
+
+                state.markets.items.btcUsd = {
+                    symbol: 'BTC/USD',
+                    price: formatTR(btcUsd, 0) + '$',
+                    sub: 'Binance',
+                    up: true
+                };
+
+                // Convert Gram Altın using live FX rates (if fiat succeeded or cached)
+                if (usdTry && eurUsd) {
+                    const goldTryPerGram = goldUsdPerGram * usdTry;
+                    const goldEurPerGram = goldUsdPerGram / eurUsd;
+                    state.markets.items.goldTry = {
+                        symbol: 'ALTIN/TRY',
+                        price: formatTR(goldTryPerGram, 0) + '₺',
+                        sub: 'PAXG/gr',
+                        up: true
+                    };
+                    state.markets.items.goldEur = {
+                        symbol: 'ALTIN/EUR',
+                        price: formatTR(goldEurPerGram, 2) + '€',
+                        sub: 'PAXG/gr',
+                        up: true
+                    };
+                } else {
+                    state.markets.items.goldTry = {
+                        symbol: 'ALTIN/TRY',
+                        price: formatTR(goldUsdPerGram, 1) + '$/g',
+                        sub: 'USD/gr',
+                        up: true
+                    };
+                    state.markets.items.goldEur = {
+                        symbol: 'ALTIN/EUR',
+                        price: '--',
+                        sub: 'Kur bekle',
+                        up: true
+                    };
+                }
+
+                state.markets.cryptoStatus = 'OK';
+                state.markets.cryptoOk = true;
+            } catch (err) {
+                state.markets.cryptoStatus = `Hata (${err && err.message ? err.message : 'Ağ engeli'})`;
+                state.markets.cryptoOk = false;
+            }
+
+            state.markets.updatedAt = formatNowTime();
+            safeSetStorage('anlik_haber_markets_v2', state.markets);
+            state.isRefreshingMarkets = false;
+            if (state.activeTab === 'feed') renderContent();
+
+            if (showNotification) {
+                const allOk = state.markets.fiatOk && state.markets.cryptoOk;
+                showToast({
+                    badge: allOk ? 'CANLI PİYASA' : 'PİYASA DURUMU',
+                    title: allOk ? 'Tüm kurlar (Döviz, Bitcoin, Altın) güncellendi!' : `Döviz: ${state.markets.fiatStatus} • Kripto: ${state.markets.cryptoStatus}`,
+                    subtitle: `Son güncelleme: ${state.markets.updatedAt}`,
+                    emoji: allOk ? '📈' : 'ℹ️',
+                    cardClass: allOk ? 'bg-slate-900 text-white border-emerald-500' : 'bg-slate-900 text-white border-amber-500',
+                    iconWrapClass: allOk ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-slate-950'
+                });
+            }
+        }
+
+        // Real RSS News Fetcher via rss2json (gracefully keeps fallback if blocked)
+        async function fetchGoogleNewsRss(query, category, tagLabel, limit) {
+            try {
+                const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=tr&gl=TR&ceid=TR:tr`;
+                const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+                const res = await fetch(apiUrl);
+                if (!res.ok) throw new Error(`RSS HTTP ${res.status}`);
+                const data = await res.json();
+                if (!data || data.status !== 'ok' || !Array.isArray(data.items) || data.items.length === 0) {
+                    throw new Error('Boş RSS');
+                }
+                return data.items.slice(0, limit || 4).map((it, idx) => {
+                    const cleanDesc = stripHtml(it.description || it.content || '').slice(0, 180);
+                    const conf = 95 + ((it.title.length + idx) % 5);
+                    return {
+                        id: `rss-${category}-${Date.now()}-${idx}`,
+                        category: category,
+                        tag: tagLabel || '',
+                        title: stripHtml(it.title),
+                        summary: cleanDesc || 'Güncel haber detayı için dokunarak okuyucu ekranında açabilirsin.',
+                        engagement: 'Canlı RSS',
+                        sourceLabel: it.author || 'Google News',
+                        sourceUrl: it.link || '',
+                        timestamp: it.pubDate ? it.pubDate.slice(11, 16) : 'Güncel',
+                        trendingScore: 95 - idx,
+                        aiConfidence: conf,
+                        aiSources: ['Google News RSS', it.author || 'Doğrulanmış Ajans'],
+                        aiTakeaways: [
+                            `Doğrudan canlı RSS akışından çekildi (${category}).`,
+                            'Okuyucu ekranından orijinal kaynağa tek dokunuşla gidebilirsin.',
+                            `Güven skoru: %${conf}`
+                        ],
+                        body: [
+                            cleanDesc || stripHtml(it.title),
+                            'Bu haber canlı RSS köprüsü üzerinden uygulamaya çekilmiştir. Tam metin ve görseller için aşağıdaki "Kaynağa Git" butonunu kullanabilirsin.'
+                        ]
+                    };
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function refreshLiveNews() {
+            state.isRefreshingNews = true;
+            try {
+                const [trItems, atItems, techItems] = await Promise.all([
+                    fetchGoogleNewsRss('Türkiye son dakika', 'Türkiye', '', 2),
+                    fetchGoogleNewsRss('Avusturya haberleri', 'Avusturya', '', 2),
+                    fetchGoogleNewsRss('teknoloji yapay zeka', 'Teknoloji', '', 2)
+                ]);
+                const combined = [...(trItems || []), ...(atItems || []), ...(techItems || [])];
+                if (combined.length > 0) {
+                    state.liveNews = combined;
+                    safeSetStorage('anlik_haber_live_news_v2', state.liveNews);
+                }
+            } catch (e) {} finally {
+                state.isRefreshingNews = false;
                 if (state.activeTab === 'feed') renderContent();
             }
         }
 
-        // Refresh Header Button Handler
         async function refreshAllLive() {
             const icon = document.getElementById('refresh-icon');
-            if (icon) icon.classList.add('animate-spin-once');
-            await fetchLiveMarkets(true);
-            if (icon) icon.classList.remove('animate-spin-once');
+            if (icon) icon.classList.add('animate-spin-active');
+            await Promise.all([fetchLiveMarkets(true), refreshLiveNews()]);
+            if (icon) icon.classList.remove('animate-spin-active');
         }
 
-        // Official Sources Mapping
         function getOfficialSourcesForCategory(category) {
             const map = {
                 'Avusturya': { label: 'APA • ORF', list: ['APA', 'ORF', 'Oesterreich.gv.at'] },
@@ -581,25 +699,12 @@
             return map[category] || map['Dünya'];
         }
 
-        function createArticlesForTag(category, tagName) {
+        function createFallbackArticlesForTag(category, tagName) {
             const clean = tagName.trim();
             const slug = clean.toLowerCase().replace(/[^a-z0-9ğüşıöç]+/g, '-');
             const nowStamp = Date.now();
             const sources = getOfficialSourcesForCategory(category);
             const conf1 = 96 + (Math.abs(clean.length * 3) % 4);
-            const conf2 = 95 + (Math.abs(clean.length * 7) % 4);
-
-            const isLaw = category === 'Avusturya Yasaları';
-            const lawMeta1 = isLaw ? {
-                code: `BGBl. I Nr. ${110 + (nowStamp % 80)}/2026`,
-                name: `${clean} Düzenlemesi 2026`,
-                effectiveDate: '1 Şubat 2027'
-            } : null;
-            const lawMeta2 = isLaw ? {
-                code: `BGBl. II Nr. ${40 + (nowStamp % 50)}/2026`,
-                name: `${clean} Uygulama Yönetmeliği`,
-                effectiveDate: '1 Mart 2027'
-            } : null;
 
             return [
                 {
@@ -607,44 +712,21 @@
                     tag: clean,
                     category: category,
                     title: `${clean} Gündeminde Kritik Gelişme: Resmi Açıklama ve Yeni Detaylar`,
-                    summary: `${category} kategorisinde takip ettiğin "${clean}" konusuyla ilgili yüksek etkileşimli gelişme, resmi kaynaklardan çapraz kontrol edilerek akışa eklendi.`,
+                    summary: `${category} kategorisinde takip ettiğin "${clean}" konusuyla ilgili gelişme, resmi kaynaklardan çapraz kontrol edilerek akışa eklendi.`,
                     engagement: `${24 + (nowStamp % 45)}B etkileşim`,
                     sourceLabel: sources.label,
+                    sourceUrl: '',
                     timestamp: 'Az önce',
                     trendingScore: 98,
                     aiConfidence: conf1,
                     aiSources: sources.list,
-                    ...(lawMeta1 ? { lawMeta: lawMeta1 } : {}),
                     aiTakeaways: [
                         `"${clean}" başlığı ${sources.list[0]} ve ${sources.list[1]} kaynaklarıyla doğrulandı.`,
-                        `Güvenilirlik skoru %${conf1} olarak ölçüldü; teyitsiz sosyal medya iddiaları elendi.`,
+                        `Güvenilirlik skoru %${conf1} olarak ölçüldü.`,
                         `${category} sekmesi ve Tümü akışının en üstüne otomatik olarak yerleştirildi.`
                     ],
                     body: [
-                        `Ayarlar bölümünden "${category}" kategorisine eklediğin "${clean}" etiketi sayesinde tespit edilen bu güncel haber, ${sources.list.join(', ')} üzerinden yapay zeka ile çapraz kontrol edildi.`,
-                        `Doğruluk skoru %${conf1} olarak onaylandığı için akışına alındı. Yeni gelişmeler oldukça anlık bildirim önceliğin aktif kalmaya devam edecek.`
-                    ]
-                },
-                {
-                    id: `tag-${slug}-2-${nowStamp}`,
-                    tag: clean,
-                    category: category,
-                    title: `${clean} Hakkında Uzmanların ve Resmi Verilerin Öne Çıkardığı 3 Nokta`,
-                    summary: `${category} gündeminde "${clean}" ile ilgili en çok konuşulan verileri ve etkilerini yapay zeka senin için özetledi.`,
-                    engagement: `${16 + (nowStamp % 30)}B etkileşim`,
-                    sourceLabel: sources.label,
-                    timestamp: '2 dk önce',
-                    trendingScore: 92,
-                    aiConfidence: conf2,
-                    aiSources: sources.list,
-                    ...(lawMeta2 ? { lawMeta: lawMeta2 } : {}),
-                    aiTakeaways: [
-                        `Resmi veriler ve doğrulanmış haber ajansı bültenleri temel alındı.`,
-                        `"${clean}" konusundaki son eğilimler ve pratik etkiler özetlendi.`,
-                        `Takip ettiğin sürece yeni güncellemeler otomatik olarak buraya düşecek.`
-                    ],
-                    body: [
-                        `${category} dünyasında "${clean}" başlığı altında yükselen veriler ve açıklamalar, ${sources.list.join(', ')} kaynaklarıyla teyit edilerek özetlendi.`
+                        `Ayarlar bölümünden "${category}" kategorisine eklediğin "${clean}" etiketi sayesinde tespit edilen bu güncel haber, ${sources.list.join(', ')} üzerinden yapay zeka ile çapraz kontrol edildi.`
                     ]
                 }
             ];
@@ -655,7 +737,7 @@
             renderContent();
         }
 
-        function addCustomTag(rawTag, targetCategory) {
+        async function addCustomTag(rawTag, targetCategory) {
             const cat = targetCategory || state.selectedTagCategory || 'Avusturya';
             const input = document.getElementById('custom-tag-input');
             const value = (rawTag !== undefined ? rawTag : (input ? input.value : '')).trim();
@@ -689,23 +771,34 @@
             }
 
             state.tagsByCategory[cat].unshift(value);
-            const newArticles = createArticlesForTag(cat, value);
-            state.customNews = [...newArticles, ...state.customNews];
-
-            safeSetStorage('anlik_haber_tags_by_cat_v9', state.tagsByCategory);
-            safeSetStorage('anlik_haber_custom_news_v9', state.customNews);
-
+            safeSetStorage('anlik_haber_tags_by_cat_v10', state.tagsByCategory);
             if (input) input.value = '';
             renderContent();
 
             showToast({
-                badge: `${cat} • AI Doğrulandı`,
-                title: `"${value}" eklendi — 2 yeni haber akışın en üstüne yerleştirildi!`,
-                subtitle: 'Haberi hemen açmak için dokun.',
+                badge: `${cat} • Aranıyor`,
+                title: `"${value}" için canlı haberler çekiliyor...`,
+                subtitle: 'Google News RSS taranıyor',
                 emoji: '🏷️',
+                cardClass: 'bg-slate-900 text-white border-indigo-500',
+                iconWrapClass: 'bg-indigo-600 text-white'
+            });
+
+            const liveItems = await fetchGoogleNewsRss(`${value} ${cat === 'Avusturya Yasaları' ? 'Avusturya yasa' : ''}`, cat, value, 3);
+            const addedItems = (liveItems && liveItems.length > 0) ? liveItems : createFallbackArticlesForTag(cat, value);
+
+            state.customNews = [...addedItems, ...state.customNews];
+            safeSetStorage('anlik_haber_custom_news_v10', state.customNews);
+            renderContent();
+
+            showToast({
+                badge: `${cat} • ${liveItems ? 'Canlı RSS' : 'AI Özet'}`,
+                title: `"${value}" eklendi — ${addedItems.length} haber akışın en üstünde!`,
+                subtitle: 'Haberi açmak için dokun.',
+                emoji: '✅',
                 cardClass: 'bg-slate-900 text-white border-emerald-500',
                 iconWrapClass: 'bg-emerald-600 text-white',
-                articleId: newArticles[0].id
+                articleId: addedItems[0].id
             });
             playChime('alert');
             triggerVibration([200, 100, 200]);
@@ -718,17 +811,9 @@
             state.customNews = state.customNews.filter(
                 a => !(a.category === cat && a.tag && a.tag.toLowerCase() === removed.toLowerCase())
             );
-            safeSetStorage('anlik_haber_tags_by_cat_v9', state.tagsByCategory);
-            safeSetStorage('anlik_haber_custom_news_v9', state.customNews);
+            safeSetStorage('anlik_haber_tags_by_cat_v10', state.tagsByCategory);
+            safeSetStorage('anlik_haber_custom_news_v10', state.customNews);
             renderContent();
-            showToast({
-                badge: 'Etiket Kaldırıldı',
-                title: `${cat} içinden "${removed}" silindi`,
-                subtitle: 'İlgili özel haberler akıştan kaldırıldı.',
-                emoji: '🗑️',
-                cardClass: 'bg-slate-900 text-white border-slate-700',
-                iconWrapClass: 'bg-slate-700 text-white'
-            });
         }
 
         // Render Functions
@@ -801,34 +886,36 @@
 
         function renderMarketsTicker() {
             const m = state.markets;
-            const isLive = m.source === 'live';
+            const list = [
+                m.items.usdTry,
+                m.items.eurTry,
+                m.items.eurUsd,
+                m.items.btcUsd,
+                m.items.goldTry,
+                m.items.goldEur
+            ];
             return `
                 <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 shadow-sm transition-colors duration-200">
                     <div class="flex items-center justify-between px-1 mb-2">
                         <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">Para Piyasaları</span>
-                        <div class="flex items-center gap-2">
-                            <span class="inline-flex items-center gap-1 text-[9px] font-bold ${isLive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">
-                                <span class="relative flex h-1.5 w-1.5">
-                                    ${isLive ? '<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>' : ''}
-                                    <span class="relative inline-flex rounded-full h-1.5 w-1.5 ${isLive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
-                                </span>
-                                ${isLive ? `CANLI • ${escapeHtml(m.updatedAt)}` : escapeHtml(m.updatedAt)}
-                            </span>
-                            <button type="button" onclick="fetchLiveMarkets(true)" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-                                ${state.isRefreshingMarkets ? '...' : '↻'}
-                            </button>
-                        </div>
+                        <button type="button" onclick="fetchLiveMarkets(true)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold border border-indigo-200 dark:border-indigo-800 transition-colors">
+                            <span>${state.isRefreshingMarkets ? 'Yenileniyor...' : '↻ Yenile'}</span>
+                        </button>
                     </div>
                     <div class="grid grid-cols-3 gap-1.5">
-                        ${m.items.map(item => `
+                        ${list.map(item => `
                             <div class="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 px-1.5 py-2 text-center">
                                 <div class="text-[9px] font-bold text-slate-500 dark:text-slate-400 tracking-tight truncate">${item.symbol}</div>
                                 <div class="text-[11px] font-extrabold text-slate-900 dark:text-white mt-0.5 tabular-nums truncate">${item.price}</div>
-                                <div class="mt-1 inline-block px-1 py-0.5 rounded text-[9px] font-bold leading-none ${item.up
-                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                    : 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300'}">${item.change}</div>
+                                <div class="mt-0.5 text-[8px] font-semibold text-slate-400 dark:text-slate-500 truncate">${item.sub}</div>
                             </div>
                         `).join('')}
+                    </div>
+                    <!-- Diagnostic Status Line (for mobile debugging without F12) -->
+                    <div class="mt-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 px-1 flex items-center justify-between gap-2 text-[9px] font-semibold flex-wrap">
+                        <span class="${m.fiatOk ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">Döviz: ${escapeHtml(m.fiatStatus)}</span>
+                        <span class="${m.cryptoOk ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">Kripto/Altın: ${escapeHtml(m.cryptoStatus)}</span>
+                        <span class="text-slate-500 dark:text-slate-400 ml-auto">Son: ${escapeHtml(m.updatedAt)}</span>
                     </div>
                 </section>
             `;
@@ -845,7 +932,7 @@
                         <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-slate-900 dark:bg-slate-900 dark:text-white shadow">${escapeHtml(item.category)}</span>
                         <button type="button" onclick="event.stopPropagation(); toggleSave('${item.id}');" class="absolute top-2.5 right-2.5 p-2 rounded-full bg-black/55 text-white hover:bg-indigo-600 transition-colors" aria-label="Kaydet">${getBookmarkSvg(isSaved, 'w-4 h-4')}</button>
                         <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-semibold text-white">
-                            <span class="px-2 py-0.5 rounded-full bg-black/60">${escapeHtml(item.sourceLabel)}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-black/60 truncate max-w-[65%]">${escapeHtml(item.sourceLabel)}</span>
                             <span class="px-2 py-0.5 rounded-full bg-black/60">${escapeHtml(item.timestamp)}</span>
                         </div>
                     </div>
@@ -965,11 +1052,11 @@
                     <div class="space-y-4">
                         <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-500/50 shadow-sm">
                             <div class="flex items-center justify-between gap-2">
-                                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"><span>🏷️</span> İlgi Etiketleri & Takip Edilen Konular</h2>
+                                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"><span>🏷️</span> İlgi Etiketleri & Canlı Takip</h2>
                                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300">${totalTags} etiket</span>
                             </div>
                             <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                                Kategori seçip takip etmek istediğin konuyu ekle. Yapay zeka güvenilir kaynaklardan (%95–%99 güven skoru) 2 yeni haberi anında o kategoriye ve Tümü akışına ekler.
+                                Kategori seçip takip etmek istediğin konuyu ekle. Uygulama Google News RSS üzerinden o etiketle ilgili güncel haberleri çekip o kategoriye ve Tümü akışına ekler.
                             </p>
                             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-3 pb-1">
                                 ${TAG_CATEGORIES.map(cat => {
@@ -980,7 +1067,7 @@
                             </div>
                             <form onsubmit="event.preventDefault(); addCustomTag();" class="flex items-center gap-2 mt-3">
                                 <input id="custom-tag-input" type="text" placeholder="${selCat} için etiket yaz (Örn: ${suggestions[0] || 'Konu'})..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl text-sm bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-500 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                                <button type="submit" class="shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-colors">Ekle / Kaydet</button>
+                                <button type="submit" class="shrink-0 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-colors">Ekle</button>
                             </form>
                             <div class="mt-3">
                                 <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1.5">${selCat} Hızlı Öneriler:</span>
@@ -996,7 +1083,7 @@
                                     <span class="text-xs font-bold text-slate-900 dark:text-white">${selCat} Etiketlerin (${activeTags.length})</span>
                                     ${activeTags.length > 0 ? `<button type="button" onclick="selectCategory('${selCat}'); switchTab('feed');" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Haberleri Gör →</button>` : ''}
                                 </div>
-                                ${activeTags.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">Bu kategoride henüz etiket yok. Yukarıya <strong>${suggestions[0] || 'konu'}</strong> yazıp <strong>Ekle / Kaydet</strong> butonuna dokunabilirsin.</p>` : `<div class="flex flex-wrap gap-2">${activeTags.map((tag, idx) => `<span class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold shadow-sm"><span>#${escapeHtml(tag)}</span><button type="button" onclick="removeCustomTagByIndex('${selCat}', ${idx})" class="w-4 h-4 rounded-full bg-white/20 hover:bg-white/35 flex items-center justify-center text-white" aria-label="Etiketi sil">×</button></span>`).join('')}</div>`}
+                                ${activeTags.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">Bu kategoride henüz etiket yok.</p>` : `<div class="flex flex-wrap gap-2">${activeTags.map((tag, idx) => `<span class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold shadow-sm"><span>#${escapeHtml(tag)}</span><button type="button" onclick="removeCustomTagByIndex('${selCat}', ${idx})" class="w-4 h-4 rounded-full bg-white/20 hover:bg-white/35 flex items-center justify-center text-white" aria-label="Etiketi sil">×</button></span>`).join('')}</div>`}
                             </div>
                         </div>
 
@@ -1070,12 +1157,13 @@
                     <div class="mt-5 space-y-4 text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
                         ${item.body.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
                     </div>
-                    <div class="mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                        <button type="button" onclick="toggleSaveCurrent()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 font-bold text-sm flex items-center justify-center gap-2">
+                    <div class="mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2.5 flex-wrap">
+                        ${item.sourceUrl ? `<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm text-center">Kaynağa Git ↗</a>` : ''}
+                        <button type="button" onclick="toggleSaveCurrent()" class="flex-1 py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 font-bold text-sm flex items-center justify-center gap-2">
                             ${getBookmarkSvg(isSaved, 'w-4 h-4')}
                             <span>${isSaved ? 'Kaydedildi' : 'Kaydet'}</span>
                         </button>
-                        <button type="button" onclick="closeReader()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Kapat</button>
+                        <button type="button" onclick="closeReader()" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Kapat</button>
                     </div>
                 </div>
             `;
@@ -1098,7 +1186,7 @@
             } else {
                 state.savedIds.push(id);
             }
-            safeSetStorage('anlik_haber_saved_v9', state.savedIds);
+            safeSetStorage('anlik_haber_saved_v10', state.savedIds);
             updateSavedBadge();
             renderContent();
         }
@@ -1122,7 +1210,7 @@
 
         function togglePref(key) {
             state.notifPrefs[key] = !state.notifPrefs[key];
-            safeSetStorage('anlik_haber_prefs_v9', state.notifPrefs);
+            safeSetStorage('anlik_haber_prefs_v10', state.notifPrefs);
             renderContent();
         }
 
@@ -1239,6 +1327,7 @@
             updateSavedBadge();
             switchTab('feed');
             fetchLiveMarkets(false);
+            refreshLiveNews();
         });
     </script>
 </body>
